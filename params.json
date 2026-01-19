@@ -1,0 +1,13 @@
+{
+  "path": "Documents/papiers/Delay guarantees of space-time regulated multiple access random wireless networks (Copy)/figures",
+  "K": 1,
+  "noise": -100,
+  "emission_power": 0,
+  "W": 1,
+  "beta": 4,
+  "gamma_star": -5,
+  "message_size": 1e3,
+  "delta": 3,
+  "matern": "matern_10_3",
+  "fading": 0
+}

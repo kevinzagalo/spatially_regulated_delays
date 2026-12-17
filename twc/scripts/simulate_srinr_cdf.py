@@ -222,9 +222,9 @@ def legend_handles():
     return [Line2D([],[],color="blue",lw=.9,ls="--",marker="o",markersize=2.5,
                    label="SIC (Monte Carlo)"),
             Line2D([],[],color="red",lw=.9,ls="-",marker="^",markersize=3,
-                   label="Bound: exact geometry"),
+                   label="Chernoff (known geometry)"),
             Line2D([],[],color="#008000",lw=.9,ls="-.",marker="s",markersize=2.5,
-                   label="Bound: spatial regulation"),
+                   label="Chernoff (spatial regulation)"),
             Line2D([],[],color=".5",lw=.8,ls=":",label="Without SIC")]
 
 
@@ -287,7 +287,7 @@ def export_pgfplots(panels):
     legend style={at={(.5,-.34)},anchor=north,
       font=\scriptsize,draw=none,inner sep=0pt,
       /tikz/every even column/.append style={column sep=6pt}},
-    legend cell align=left,legend columns=2,
+    legend cell align=left,legend columns=2,transpose legend,
     legend image post style={scale=0.76}
 }}
 \newcommand{\plotcdf}[1]{%
@@ -319,7 +319,7 @@ def export_pgfplots(panels):
 \plotcdf{0.001}
 \node[anchor=south east,font=\footnotesize,fill=white,inner sep=2pt]
  at (rel axis cs:.975,.06) {(b) $\gamma_0=0.001$};
-\legend{SIC (simulation),Without SIC,Geometry bound,Spatial bound}
+\legend{SIC (simulation),Without SIC,Chernoff (known geometry),Chernoff (spatial regulation)}
 \end{axis}
 \end{tikzpicture}
 \endgroup
@@ -366,7 +366,7 @@ def save_tex_plots(panels, directory):
 @legend
 \end{axis}
 """
-    legend = r"\legend{SIC (Monte Carlo),Geometry bound,Spatial bound,Without SIC}"
+    legend = r"\legend{SIC (Monte Carlo),Chernoff (known geometry),Chernoff (spatial regulation),Without SIC}"
     keys = "db empirical infinite_lower infinite_upper geometry spatial no_sic".split()
     outputs = []
     with TemporaryDirectory() as work:
@@ -393,7 +393,7 @@ def save_tex_plots(panels, directory):
                                   ylabel="Conditional CDF" if j == 0 else "", title=title,
                                   loc=".03,.96" if i == 0 else ".97,.04",
                                   anchor="north west" if i == 0 else "south east",
-                                  legend=legend if not sweep or i == j == 0 else "")
+                                  legend=legend if i == j == 0 else "")
                     code = panel_tex
                     for key, value in fields.items():
                         code = code.replace("@"+key, str(value))
@@ -453,7 +453,7 @@ def save_matplotlib(panels, directory):
             fig,axes=plt.subplots(2,1,figsize=(3.5,5.0))
             for i,(ax,gamma) in enumerate(zip(axes,NOISE_RATIOS)):
                 panel=next(p for p in panels if p["gamma0"]==gamma and p["hx"]==1.)
-                draw_panel(ax,panel,legend=True)
+                draw_panel(ax,panel,legend=(i==0))
                 suffix=" (sensitivity case)" if gamma != .1 else ""
                 ax.set_title(rf"({chr(97+i)}) $h_x=1$, $\gamma_0={gamma:g}$"+suffix)
             fig.subplots_adjust(left=.17,right=.98,top=.95,bottom=.085,hspace=.40)

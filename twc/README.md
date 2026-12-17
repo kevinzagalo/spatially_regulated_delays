@@ -46,6 +46,11 @@ This runs the generators, checks the results and builds the PDFs. The generators
 
 Fix the transmitter locations and the normalized received power p of the target. For a linear SrINR threshold t, the blue curve estimates the probability that the normalized residual interference after cancellation of stronger signals is at least p/t − γ₀. The remaining randomness comes from the fading powers of the other transmitters.
 
-Both bounds apply Chernoff’s inequality to this interference event. The red curve uses the individual distances of all 1,451 interferers within 120 m and an upper bound on the exterior contribution to the log moment generating function. The green curve uses the spatial count constraint and omits the radial slot occupied by the target. The code keeps the smaller of the two bounds for the red curve. The minimization includes zero, so a value of one can occur without clipping.
+Both curves use Chernoff’s inequality for the same interference event. They differ in how they evaluate the log moment generating function.
+
+- **Chernoff (known geometry)** uses the distances of the 1,451 interferers within 120 m and an upper bound on the contribution from outside the disk. Red triangles mark this curve.
+- **Chernoff (spatial regulation)** uses the radial slots allowed by the spatial count constraint and omits the slot reserved for the target. Green squares mark this curve.
+
+For known geometry the code retains the smaller bound at each threshold. The minimization grid includes zero, so a value of one can occur without clipping.
 
 For example, at 0 dB in panel (b), t = 1 and p = 1/81. The simulated fraction is about 0.245. The geometry and spatial upper bounds are about 0.798 and 1, respectively. These curves concern the target after cancellation. A decoding deadline also requires the stronger messages to be decoded in time.

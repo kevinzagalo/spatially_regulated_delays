@@ -39,5 +39,13 @@ This runs the generators, checks the results and builds the PDFs. The generators
 
 - **Fig. 3.** The dotted curve uses only the ball count bound. At a noise ratio of −50 dB and a threshold of −20 dB, accounting for the empty inner disk after cancellation increases the guaranteed distance from 19.16 to 23.37 m.
 - **Fig. 5.** The same noise ratio and threshold are used for 2,000 independent layouts at 24 distances (seed 20261218). The delay is the largest observation time through the tagged transmitter. The band spans the sample extremes. The red curve is the analytical upper bound. The simulation also bounds the effect of interference beyond 500 m.
-- **Fig. 6.** The two scales describe the same residual interference event at two noise levels. The target fading power is fixed at one. Both simulations use the same 200,000 realizations of the other fading powers (seed 20261124). The Chernoff optimization includes zero. The additive confidence limits are saved without clipping.
+- **Fig. 6.** Panel (a) uses γ₀ = 0.1 and panel (b) uses γ₀ = 0.001. Both panels use the same 200,000 realizations of the interfering fading powers (seed 20261124). The target fading power is fixed at one. The additive confidence limits are saved without clipping.
 - **Fig. 7.** Each of 20,000 finite networks (seed 20261217) is evaluated with SISO, MRC with random phases and the MRC delay bound for worst phases. Each network has 75 transmitters and 50 receivers. The median completion times are 279, 234 and 244 channel uses, respectively.
+
+### Reading the two bounds in Fig. 6
+
+Fix the transmitter locations and the normalized received power p of the target. For a linear SrINR threshold t, the blue curve estimates the probability that the normalized residual interference after cancellation of stronger signals is at least p/t − γ₀. The remaining randomness comes from the fading powers of the other transmitters.
+
+Both bounds apply Chernoff’s inequality to this interference event. The red curve uses the individual distances of all 1,451 interferers within 120 m and an upper bound on the exterior contribution to the log moment generating function. The green curve uses the spatial count constraint and omits the radial slot occupied by the target. The code keeps the smaller of the two bounds for the red curve. The minimization includes zero, so a value of one can occur without clipping.
+
+For example, at 0 dB in panel (b), t = 1 and p = 1/81. The simulated fraction is about 0.245. The geometry and spatial upper bounds are about 0.798 and 1, respectively. These curves concern the target after cancellation. A decoding deadline also requires the stronger messages to be decoded in time.

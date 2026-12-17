@@ -248,7 +248,7 @@ def load_plot_panels(directory):
 
 
 def export_pgfplots(panels):
-    """Use one CDF with two SrINR scales for the same interference event."""
+    """Plot each noise level in its own panel with a common legend."""
     figures = ROOT/"figures"
     figures.mkdir(exist_ok=True)
     by_noise = {s["gamma0"]: s for s in panels if s["hx"] == 1.}
@@ -272,62 +272,58 @@ def export_pgfplots(panels):
         mask = abscissa[order] < -1e-12
         if np.any(np.diff(curve[mask]) < -1e-10):
             raise ValueError(f"{name} is inconsistent between noise settings")
-    high_db = np.array([-12., -11., -10., -9.5, -9.25, -9.1])
-    inverse = 10**(-high_db/10) - (high["gamma0"]-low["gamma0"])/p
-    assert np.all(inverse > 0)
-    positions = -10*np.log10(inverse)
-    np.testing.assert_allclose(p*10**(-positions/10)-low["gamma0"],
-                               p*10**(-high_db/10)-high["gamma0"], atol=1e-14)
+
+
+
+
     block = r"""% Regenerated from the saved samples by simulate_srinr_cdf.py --manuscript-only.
-% At the same abscissa p/t - gamma0 is identical on the two scales.
-\begin{tikzpicture}
-\begin{axis}[
-    name=loweraxis, scale only axis, width=.835\linewidth,height=4.15cm,
-    xmin=-9.3,xmax=11.1,ymin=-.012,ymax=1.04,
-    xtick={-8,-6,-4,-2,0,2,4,6,8,10},
-    ytick={0,.2,.4,.6,.8,1},xtick pos=left,
+\begingroup
+\pgfplotsset{cdfpanel/.style={
+    scale only axis,width=.835\linewidth,height=3.10cm,
+    ymin=-.012,ymax=1.04,ytick={0,.2,.4,.6,.8,1},
     tick label style={font=\scriptsize},label style={font=\footnotesize},
-    xlabel={\SINR\ threshold (dB), $\gamma_0=0.001$},
     ylabel={Conditional CDF},
     grid=major,grid style={dashed,gray!35,very thin},
-    legend style={at={(.5,-.30)},anchor=north,
+    legend style={at={(.5,-.34)},anchor=north,
       font=\scriptsize,draw=none,inner sep=0pt,
       /tikz/every even column/.append style={column sep=6pt}},
     legend cell align=left,legend columns=2,
     legend image post style={scale=0.76}
-]
+}}
+\newcommand{\plotcdf}[1]{%
 \addplot[draw=none,name path=lower,forget plot]
-  table[x=db,y=infinite_lower,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+  table[x=db,y=infinite_lower,col sep=comma]{figures/srinr_cdf_noise_#1.csv};
 \addplot[draw=none,name path=upper,forget plot]
-  table[x=db,y=infinite_upper,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+  table[x=db,y=infinite_upper,col sep=comma]{figures/srinr_cdf_noise_#1.csv};
 \addplot[blue,fill opacity=.28,forget plot] fill between[of=lower and upper];
 \addplot[blue!85!black,semithick,dashed,mark=*,mark size=1pt,mark repeat=32]
-  table[x=db,y=empirical,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
-\addlegendentry{SIC (simulation)}
+  table[x=db,y=empirical,col sep=comma]{figures/srinr_cdf_noise_#1.csv};
 \addplot[black!65,thick,densely dotted]
-  table[x=db,y=no_sic,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
-\addlegendentry{Without SIC}
+  table[x=db,y=no_sic,col sep=comma]{figures/srinr_cdf_noise_#1.csv};
 \addplot[red!80!black,semithick,mark=triangle*,mark size=1.45pt,mark repeat=32]
-  table[x=db,y=geometry,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
-\addlegendentry{Geometry bound}
+  table[x=db,y=geometry,col sep=comma]{figures/srinr_cdf_noise_#1.csv};
 \addplot[green!45!black,semithick,dashdotted,mark=square*,mark size=1pt,mark repeat=32]
-  table[x=db,y=spatial,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
-\addlegendentry{Spatial bound}
+  table[x=db,y=spatial,col sep=comma]{figures/srinr_cdf_noise_#1.csv};
+}
+\begin{tikzpicture}
+\begin{axis}[cdfpanel,xmin=-12.2,xmax=-8.9,
+    xtick={-12,-11.5,-11,-10.5,-10,-9.5,-9}]
+\plotcdf{0.1}
+\node[anchor=north west,font=\footnotesize,fill=white,inner sep=2pt]
+ at (rel axis cs:.025,.95) {(a) $\gamma_0=0.1$};
 \end{axis}
-\begin{axis}[
-    at={(loweraxis.south west)},anchor=south west,scale only axis,
-    width=.835\linewidth,height=4.15cm,
-    xmin=-9.3,xmax=11.1,ymin=-.012,ymax=1.04,
-    axis x line*=top,axis y line=none,xtick align=inside,
-    tick label style={font=\scriptsize},label style={font=\footnotesize},
-    xtick={XPOS},xticklabels={XLABELS},
-    xlabel={\SINR\ threshold (dB), $\gamma_0=0.1$}
-]
+\end{tikzpicture}\par\smallskip
+\begin{tikzpicture}
+\begin{axis}[cdfpanel,xmin=-9.3,xmax=11.1,xtick={-8,-6,-4,-2,0,2,4,6,8,10},
+    xlabel={\SINR\ threshold (dB)}]
+\plotcdf{0.001}
+\node[anchor=south east,font=\footnotesize,fill=white,inner sep=2pt]
+ at (rel axis cs:.975,.06) {(b) $\gamma_0=0.001$};
+\legend{SIC (simulation),Without SIC,Geometry bound,Spatial bound}
 \end{axis}
 \end{tikzpicture}
+\endgroup
 """
-    block = block.replace("XPOS", ",".join(f"{x:.8f}" for x in positions))
-    block = block.replace("XLABELS", ",".join(f"${x:g}$" for x in high_db))
     (figures/"srinr_cdf.tex").write_text(block)
 
 def save_tex_plots(panels, directory):
@@ -473,7 +469,7 @@ def main():
     parser.add_argument("--tex-plots", action="store_true",
                         help="Use pdflatex and pdftocairo for supplementary plots instead of Matplotlib")
     parser.add_argument("--manuscript-only", action="store_true",
-                        help="Recreate the merged native LaTeX plot from the saved CDF grids")
+                        help="Recreate the two-panel LaTeX plot from the saved CDF grids")
     parser.add_argument("--plots-only",action="store_true",
                         help="Restyle existing CDF data without resampling fading or evaluating bounds")
     parser.add_argument("--trials",type=int,default=200000)
@@ -487,7 +483,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     if args.manuscript_only:
         export_pgfplots(load_plot_panels(args.output))
-        print("Verified both CDF grids and regenerated the single dual-scale plot.")
+        print("Verified both CDF grids and regenerated the two-panel plot.")
         return
     if args.plots_only:
         panels=load_plot_panels(args.output)

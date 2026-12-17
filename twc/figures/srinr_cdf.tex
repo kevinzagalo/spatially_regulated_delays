@@ -1,0 +1,47 @@
+% Regenerated from the saved samples by simulate_srinr_cdf.py --manuscript-only.
+% At the same abscissa p/t - gamma0 is identical on the two scales.
+\begin{tikzpicture}
+\begin{axis}[
+    name=loweraxis, scale only axis, width=.835\linewidth,height=4.15cm,
+    xmin=-9.3,xmax=11.1,ymin=-.012,ymax=1.04,
+    xtick={-8,-6,-4,-2,0,2,4,6,8,10},
+    ytick={0,.2,.4,.6,.8,1},xtick pos=left,
+    tick label style={font=\scriptsize},label style={font=\footnotesize},
+    xlabel={\SINR\ threshold (dB), $\gamma_0=0.001$},
+    ylabel={Conditional CDF},
+    grid=major,grid style={dashed,gray!35,very thin},
+    legend style={at={(.5,-.30)},anchor=north,
+      font=\scriptsize,draw=none,inner sep=0pt,
+      /tikz/every even column/.append style={column sep=6pt}},
+    legend cell align=left,legend columns=2,
+    legend image post style={scale=0.76}
+]
+\addplot[draw=none,name path=lower,forget plot]
+  table[x=db,y=infinite_lower,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+\addplot[draw=none,name path=upper,forget plot]
+  table[x=db,y=infinite_upper,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+\addplot[blue,fill opacity=.28,forget plot] fill between[of=lower and upper];
+\addplot[blue!85!black,semithick,dashed,mark=*,mark size=1pt,mark repeat=32]
+  table[x=db,y=empirical,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+\addlegendentry{SIC (simulation)}
+\addplot[black!65,thick,densely dotted]
+  table[x=db,y=no_sic,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+\addlegendentry{Without SIC}
+\addplot[red!80!black,semithick,mark=triangle*,mark size=1.45pt,mark repeat=32]
+  table[x=db,y=geometry,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+\addlegendentry{Geometry bound}
+\addplot[green!45!black,semithick,dashdotted,mark=square*,mark size=1pt,mark repeat=32]
+  table[x=db,y=spatial,col sep=comma]{figures/srinr_cdf_noise_0.001.csv};
+\addlegendentry{Spatial bound}
+\end{axis}
+\begin{axis}[
+    at={(loweraxis.south west)},anchor=south west,scale only axis,
+    width=.835\linewidth,height=4.15cm,
+    xmin=-9.3,xmax=11.1,ymin=-.012,ymax=1.04,
+    axis x line*=top,axis y line=none,xtick align=inside,
+    tick label style={font=\scriptsize},label style={font=\footnotesize},
+    xtick={-8.93757986,-6.59940349,-2.96884476,0.48900883,4.03456324,9.61359329},xticklabels={$-12$,$-11$,$-10$,$-9.5$,$-9.25$,$-9.1$},
+    xlabel={\SINR\ threshold (dB), $\gamma_0=0.1$}
+]
+\end{axis}
+\end{tikzpicture}

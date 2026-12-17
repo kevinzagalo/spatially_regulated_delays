@@ -1,0 +1,18 @@
+\documentclass[comsoc]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\newcommand{\SINR}{\ensuremath{\mathrm{SrINR}}}
+\begin{document}
+\pagestyle{empty}
+% Keep the manuscript column width, with a 5 pt margin on each side.
+\setbox0=\hbox{\begin{minipage}{\columnwidth}\centering
+  \input{figures/\FigureFile}%
+\end{minipage}}
+\pdfhorigin=5pt\pdfvorigin=5pt
+\pdfpagewidth=\dimexpr\wd0+10pt\relax
+\pdfpageheight=\dimexpr\ht0+\dp0+10pt\relax
+\shipout\box0
+\end{document}

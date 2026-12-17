@@ -1,0 +1,8 @@
+/build/
+/simulations/
+/validation.json
+/*-validation.json
+/figures/delay_bounds.csv
+/figures/sinr_bounds.csv
+__pycache__/
+/.venv/

@@ -1,0 +1,16 @@
+\begin{tikzpicture}
+\begin{axis}[
+width=\linewidth,height=5.2cm,
+xlabel={$\eta_0$ (dB)},ylabel={$\tau_0$ (m)},
+xmin=-30,xmax=0,ymin=0,grid=major,
+legend style={font=\scriptsize,at={(0.98,0.98)},anchor=north east}]
+\addplot[red,thick] table[x=eta0_dB,y=tau0,col sep=comma]{figures/tau_50dB.csv};
+\addlegendentry{$\gamma_0=-50$ dB}
+\addplot[green!50!black,thick,dashed] table[x=eta0_dB,y=tau0,col sep=comma]{figures/tau_20dB.csv};
+\addlegendentry{$\gamma_0=-20$ dB}
+\addplot[blue,thick,dashdotted] table[x=eta0_dB,y=tau0,col sep=comma]{figures/tau_10dB.csv};
+\addlegendentry{$\gamma_0=-10$ dB}
+\addplot[black!75,thick,densely dotted] table[x=eta0_dB,y=ball_only,col sep=comma]{figures/tau_50dB.csv};
+\addlegendentry{Ball bound, $-50$ dB}
+\end{axis}
+\end{tikzpicture}

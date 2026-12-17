@@ -1,0 +1,35 @@
+PYTHON ?= python3
+PDFLATEX ?= pdflatex
+
+source_1 = sic_bis
+source_3 = tau
+source_5 = cellular_delay
+source_6 = srinr_cdf
+source_7 = cf_delay
+source_8 = mrc_bisector
+figures = 1 3 5 6 7 8
+
+.PHONY: all data check reproduce
+
+all: $(foreach n,$(figures),build/Figure_$(n).pdf)
+
+build/Figure_%.pdf: figure.tex Makefile $(wildcard figures/*.tex figures/*.csv)
+	@mkdir -p build
+	$(PDFLATEX) -no-shell-escape -halt-on-error -interaction=nonstopmode \
+	  -output-directory=build -jobname=Figure_$* \
+	  '\def\FigureFile{$(source_$*)}\input{figure.tex}'
+
+data:
+	$(PYTHON) scripts/generate_bounds.py
+	$(PYTHON) scripts/simulate_cellular_delay.py
+	$(PYTHON) scripts/simulate_srinr_cdf.py --tex-plots
+	$(PYTHON) scripts/simulate_cf_delay.py
+
+check:
+	$(PYTHON) scripts/check_cellular_delay.py
+	$(PYTHON) scripts/srinr_cdf_bounds.py
+	$(PYTHON) scripts/check_cf_delay.py
+
+reproduce: data
+	$(MAKE) check
+	$(MAKE) all

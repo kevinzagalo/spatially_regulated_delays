@@ -1,0 +1,28 @@
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,height=5.2cm,
+    xmin=0.5,xmax=24,ymin=60,ymax=110000,ymode=log,
+    xtick={1,5,10,15,20,23.3672025303},
+    xticklabels={$1$,$5$,$10$,$15$,$20$,$\tau_0$},
+    ytick={100,1000,10000,100000},
+    xlabel={Distance $r$ to the receiver (m)},
+    ylabel={SIC delay (channel uses)},
+    label style={font=\footnotesize},tick label style={font=\scriptsize},
+    legend style={at={(.973,.057)},anchor=south east,
+        font=\scriptsize,draw=gray!70,fill=white,inner sep=2pt},
+    legend cell align={left},grid=major,
+    grid style={dashed,gray!35,very thin}
+]
+\addplot[draw=none,name path=low,forget plot]
+  table[x=r,y=min_delay,col sep=comma]{figures/delay_data.csv};
+\addplot[draw=none,name path=high,forget plot]
+  table[x=r,y=max_delay,col sep=comma]{figures/delay_data.csv};
+\addplot[draw=none,fill=blue!20,forget plot] fill between[of=low and high];
+\addplot[blue!85!black,thick,dashed,mark=*,mark size=1.1pt,mark repeat=2]
+  table[x=r,y=mean_delay,col sep=comma]{figures/delay_data.csv};
+\addlegendentry{Sample mean}
+\addplot[red!85!black,semithick,mark=triangle*,mark size=1.45pt,mark repeat=2]
+  table[x=r,y=bound_delay,col sep=comma]{figures/delay_data.csv};
+\addlegendentry{Upper bound}
+\end{axis}
+\end{tikzpicture}

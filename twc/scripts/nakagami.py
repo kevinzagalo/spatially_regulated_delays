@@ -2,7 +2,7 @@
 
 Run python3 scripts/nakagami.py from twc/. No simulation or external input is required.
 The delay calculation uses the continuous count in (35), H=3 m, beta=4.
-The last test uses the integer count at the coverage distance in Fig. 3(c).
+The last test uses the integer count at the coverage distance in Fig. 3(b).
 """
 import math
 import numpy as np
@@ -13,7 +13,7 @@ BITS = 1000
 COUNT = 7
 EPS = .01
 SHAPES = (1, 2, 4, 8)
-NOISE = (-10, -30, -50)
+NOISE = (-20, -50, -100)
 
 
 def series(t, power, j, terms=112):

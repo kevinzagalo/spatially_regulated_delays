@@ -15,7 +15,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "simulations/fast_fading"
 BITS = np.array([10, 20, 50, 100, 200, 500, 1000])
-NOISE = (0.1, 0.001, 0.00001)
+NOISE = (1.e-2, 1.e-5, 1.e-10)
 GATE = 0.01
 SEED = 20261218
 TRIALS = 10000
@@ -89,7 +89,7 @@ def simulate(shape, jobs=1):
     OUT.mkdir(exist_ok=True, parents=True)
     starts = range(0, TRIALS, BATCH)
     if shape == 1:
-        # Keep the original Rayleigh stream exactly.
+        # Use a single seeded stream for the Rayleigh batches.
         rng = np.random.default_rng(SEED)
         parts = [batch(rng, min(BATCH, TRIALS-start), 1) for start in starts]
     elif shape == 2:
@@ -118,10 +118,10 @@ def load_samples(shape):
 
 def completion_cdf(noise, deadlines, times, shape):
     """CDF of the time to decode all four 10-bit messages."""
-    from fast_fading_bounds import cdf_bounds, spans
+    from fast_fading_bounds import INTERVALS, cdf_bounds, spans
     assert deadlines[0] < times.min() <= times.max() <= deadlines[-1]
     known, uniform = cdf_bounds(noise, 10, deadlines, shape=shape)
-    alt = cdf_bounds(noise, 10, deadlines, intervals=2048, check=True, shape=shape)
+    alt = cdf_bounds(noise, 10, deadlines, intervals=2*INTERVALS, check=True, shape=shape)
     for y, high, q in zip((known,uniform), alt, spans(noise,10,shape=shape)):
         assert np.all(np.diff(y) >= 0) and np.all(y <= high+1.e-11)
         assert np.max(np.abs(y-high)) < 1.e-7
@@ -141,7 +141,7 @@ def export(rayleigh, nakagami):
     summary = []
     for i, noise in enumerate(NOISE):
         db = round(-10*np.log10(noise))
-        deadlines = np.arange(500,1051) if i == 0 else np.arange(0,161)
+        deadlines = np.arange(0,241) if i == 0 else np.arange(0,161)
         cdfs = [deadlines]
         for k in data:
             cdfs.extend(completion_cdf(noise, deadlines, per_run[k][i,:,:,0], k))

@@ -39,13 +39,13 @@ def replay(raw, times, shape, count=4):
 def check_spans(raw, times, suffix):
     assert times.shape == (3, 2, 4, 10000, 7)
     assert raw['eta0'] == .01
-    np.testing.assert_array_equal(raw['gamma0'], [.1, .001, .00001])
+    np.testing.assert_array_equal(raw['gamma0'], [1.e-2, 1.e-5, 1.e-10])
     np.testing.assert_array_equal(raw['bits'], [10, 20, 50, 100, 200, 500, 1000])
     assert np.all(times > 0) and np.all(np.diff(times, axis=-1) >= 0)
     assert np.all(times[:, 0] <= times[:, 1])
     np.testing.assert_array_equal(times[:, 0, 0], times[:, 1, 0])
     assert np.all(np.diff(times, axis=0) <= 0)
-    for k, db in enumerate((10, 30, 50)):
+    for k, db in enumerate((20, 50, 100)):
         delays = times[k].max(axis=1)
         with (ROOT / 'figures' / f'fast_delay_{db}dB.csv').open() as stream:
             rows = list(csv.DictReader(stream))
@@ -60,14 +60,13 @@ def check_spans(raw, times, suffix):
         unique = last.sum(axis=0) == 1
         counts = last[:, unique].sum(axis=1)
         print(f'-{db} dB, m=1000, unique last step counts {counts}, ties {(~unique).sum()}')
-        if db in (30, 50):
-            assert counts[2 if db == 30 else 0] == 10000
+        assert counts[2 if db == 20 else 0] == 10000
     print('Verified all 42 empirical 99th percentiles.')
 
 
 def check_cdfs(times, suffix):
     """Check all plotted empirical points by direct counting and invert the CDFs."""
-    for i, db in enumerate((10, 30, 50)):
+    for i, db in enumerate((20, 50, 100)):
         def grid(name):
             path = ROOT / 'figures' / f'fast_{name}_{db}dB.csv'
             return np.genfromtxt(path, delimiter=',', names=True)
@@ -139,18 +138,26 @@ def check_gamma():
     np.testing.assert_allclose(survival(t,0.,(1.,),2),(1+3*t)/(1+t)**3,
                                rtol=1.e-13,atol=0.)
     # Compare one-use mean service with and without the decoding threshold.
-    for noise in (.1,.001,.00001):
+    for noise in (1.e-2,1.e-5,1.e-10):
         for shape in (1,2):
+            # Verify the ordering used by _limiting_steps independently.
+            tails = list(_tails(noise))[:-1]
+            for i in (0, 2):
+                first, second = tails[i:i+2]
+                assert first[0] == second[0] and first[1][1:] == second[1]
+                assert np.all(survival(t,*first,shape) <= survival(t,*second,shape)+1.e-14)
             for gate in (.01,0.):
                 means = []
                 for c,b in list(_tails(noise))[:-1]:
-                    edges = np.geomspace(.01, .01+50/c, 2049)
+                    edges = np.geomspace(.01, .01+50/c, 8193)
                     if not gate:
                         edges = np.r_[np.linspace(0., .01, 128,endpoint=False),edges]
                     z,wgt = _rule(edges,True)
                     gain = np.log1p(gate)*survival(gate,c,b,shape)
                     gain += np.sum(wgt*survival(z,c,b,shape)/(1+z))
                     means.append(float(gain/np.log(2.)))
+                if gate:
+                    assert int(np.argmin(means)) == (2 if noise==.01 else 0)
                 print(f'gamma={noise}, k={shape}, gate={gate}, mean service', np.array(means))
 
 

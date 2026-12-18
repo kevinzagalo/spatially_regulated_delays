@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 ETA0 = 0.01
+INTERVALS = 4096
 LOSSES = (1/81, 1/81, 1/729, 1/729)
 RADIUS = 3*math.sqrt(3)
 COUNT = math.floor((1+RADIUS/3)**2)
@@ -19,6 +20,22 @@ def _tails(gamma0):
     for i, loss in enumerate(LOSSES):
         yield gamma0/loss, tuple(x/loss for x in LOSSES[i+1:])
     yield gamma0/LOSSES[-1], None
+
+
+def _limiting_steps(gamma0):
+    """Only the earliest step at each distance can maximize the failure bound.
+
+    At equal target loss the later step has the same desired-power law
+    and a subset of the interferers. Coupling the two desired powers
+    gives ordered service at every tilt. Keep all four terms in the
+    union factor. This also avoids subtractive cancellation when the
+    final, interference-free link has a very small service transform.
+    """
+    for i, (c, b) in enumerate(_tails(gamma0)):
+        if b is None:
+            yield c, b, COUNT
+        elif i == 0 or LOSSES[i] != LOSSES[i-1]:
+            yield c, b, len(LOSSES)
 
 
 def log_penalty(t, r=RADIUS, derivative=False):
@@ -159,25 +176,25 @@ def spans(gamma0, m, epsilon=0.01, *, shape=1):
             math.isfinite(m) and m > 0 and 0 < epsilon < 1):
         raise ValueError('Require positive noise and message size, and 0 < epsilon < 1.')
     times = []
-    for (c, b), count in zip(_tails(gamma0), [len(LOSSES)]*len(LOSSES)+[COUNT]):
-        t, _ = _span(_transform(c, b, 1024, shape=shape), m, epsilon/count)
+    for c, b, count in _limiting_steps(gamma0):
+        t, _ = _span(_transform(c, b, INTERVALS, shape=shape), m, epsilon/count)
         times.append(math.ceil(t))
     return max(times[:-1]), times[-1]
 
 
-def cdf_bounds(gamma0, m, deadlines, intervals=1024, check=False, *, shape=1):
+def cdf_bounds(gamma0, m, deadlines, intervals=INTERVALS, check=False, *, shape=1):
     """Lower bounds on P(max d_i <= T) using the same risks as spans().
 
-    For each rank use a grid of admissible tilts plus the one minimizing
+    For each limiting rank use a grid of admissible tilts plus the one minimizing
     its 99% sufficient span. Four times the largest individual failure
     bound permits exactly the same risk allocation as the span plot.
     The second calculation treats up to COUNT steps. Keep negative
     lower bounds in the CSV, as produced by the union bound.
     """
     logs = []
-    for i, (c, b) in enumerate(_tails(gamma0)):
+    for c, b, count in _limiting_steps(gamma0):
         exponent = _transform(c, b, intervals, check=check, shape=shape)
-        _, optimum = _span(_transform(c, b, 1024, shape=shape), m, .01/(4 if i < 4 else COUNT))
+        _, optimum = _span(_transform(c, b, INTERVALS, shape=shape), m, .01/count)
         a = np.r_[0., np.geomspace(1.e-5, 1.e3, 601), optimum]
         zeta = np.array([0.] + [exponent(t) for t in a[1:]])
         logs.append((a*m*math.log(2)-deadlines[:,None]*zeta).min(axis=1))
@@ -189,18 +206,18 @@ def self_check(shape):
     from generate_bounds import PARAMETERS, eta
     assert COUNT == 7
     drift = bracket = 0.
-    for gamma in (.1, .001, .00001):
-        tails = list(_tails(gamma))
+    for gamma in (1.e-2, 1.e-5, 1.e-10):
+        tails = list(_limiting_steps(gamma))
         # Jensen using the first term exp(-shape*t) only.
         linear = 1/eta(RADIUS, dict(PARAMETERS, gamma0=gamma))
-        baseline = _transform(shape*linear, (), 1024)
+        baseline = _transform(shape*linear, (), INTERVALS)
         for bits in (10, 20, 50, 100, 200, 500, 1000):
             times = []
-            for i, (c, b) in enumerate(tails):
-                risk = .01/(4 if i < 4 else 7)
-                base = _transform(c, b, 1024, shape=shape)
-                fine = _transform(c, b, 2048, shape=shape)
-                upper = _transform(c, b, 2048, check=True, shape=shape)
+            for c, b, count in tails:
+                risk = .01/count
+                base = _transform(c, b, INTERVALS, shape=shape)
+                fine = _transform(c, b, 2*INTERVALS, shape=shape)
+                upper = _transform(c, b, 2*INTERVALS, check=True, shape=shape)
                 t, a = _span(base, bits, risk)
                 refined, _ = _span(fine, bits, risk)
                 alternate, _ = _span(upper, bits, risk)

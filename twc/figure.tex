@@ -16,6 +16,8 @@
 \fi
 \ifx\FigureFile\FastDelay
   \WideFiguretrue
+  \nofiles % No references to the subfigures in the standalone PDF.
+  \usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
 \fi
 \ifx\FigureFile\CellFreeDelay
   \WideFiguretrue
@@ -32,6 +34,8 @@
 \pagestyle{empty}
 % Keep the manuscript width.
 \setbox0=\hbox{\begin{minipage}{\FigureWidth}
+% The standalone minipage supplies the same float type as the article.
+\makeatletter\def\@captype{figure}\makeatother
 \centering\input{figures/\FigureFile}
 \end{minipage}}
 \pdfhorigin=\FigureMargin\pdfvorigin=\FigureMargin

@@ -1,5 +1,25 @@
 \begingroup
+\renewcommand{\thesubfigure}{(\alph{subfigure})}
+\captionsetup[subfloat]{font=footnotesize,labelfont=rm,textfont=rm,labelformat=simple,
+  listofformat=subsimple,subrefformat=subsimple,farskip=0pt,nearskip=0pt,captionskip=3pt}
+% Use the same horizontal limits for the two rows despite different y labels.
+\tikzset{fast row/.style={trim left=(rowleft),trim right=(rowright)}}
+\newcommand{\fastrowlimits}{%
+  \coordinate (rowleft) at ([xshift=-36pt]group c1r1.west);
+  \coordinate (rowright) at ([xshift=9pt]group c3r1.east);
+}
 \pgfplotsset{
+  fast axes/.style={/pgfplots/.cd,
+    scale only axis,width=.274\linewidth,
+    grid=major,grid style={dashed,gray!40,very thin},
+    tick label style={font=\scriptsize,/pgf/number format/1000 sep={}},
+    tick align=outside,major tick length=2pt,label style={font=\footnotesize},
+    title style={font=\footnotesize,yshift=-1.4mm},filter discard warning=false},
+  delay axes/.style={/pgfplots/.cd,height=3.10cm,xmin=8.5,xmax=1200,
+    xtick={10,20,50,100,200,500,1000},xticklabels={10,20,50,100,200,500,1000},
+    minor xtick={}},
+  log delay/.style={/pgfplots/.cd,ymin=.9,ymax=16,ytick={1,2,4,8,12},
+    yticklabels={1,2,4,8,12},minor ytick={}},
   withsic/.style={blue!85!black,semithick,mark=*,mark size=1.2pt},
   withoutsic/.style={black!67,semithick,mark=diamond*,mark size=1.5pt},
   locations/.style={red!80!black,semithick,mark=triangle*,mark size=1.55pt},
@@ -42,47 +62,53 @@
 \addplot[regulated,nakagami]
  table[x=bits,y expr=\thisrow{spatial_k2}/\thisrow{bits},col sep=comma]{#1};
 }
-\begin{tikzpicture}
-\begin{groupplot}[
- group style={group size=3 by 2,horizontal sep=21pt,vertical sep=27pt},
- scale only axis,width=.274\linewidth,height=3.10cm,
- grid=major,grid style={dashed,gray!40,very thin},
- tick label style={font=\scriptsize,/pgf/number format/1000 sep={}},tick align=outside,major tick length=2pt,
- label style={font=\footnotesize},title style={font=\footnotesize,yshift=-1.4mm},
- filter discard warning=false
-]
-\nextgroupplot[probability,title={(a) $\gamma_0=-20$ dB},
+\subfloat[CDF of the time to decode all four $10$-bit messages.%
+\label{subfig:fast-cdf}]{%
+\begin{tikzpicture}[fast row]
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=21pt},fast axes]
+\nextgroupplot[probability,title={$\gamma_0=-20$ dB},
  ylabel={Delay CDF},xmin=0,xmax=240,xtick distance=60]
 \plotfastcdf{figures/fast_completion_20dB.csv}{165}{64}{6}{4}{187}{68}{3}{6}
-\nextgroupplot[probability,title={(b) $\gamma_0=-30$ dB},
+\nextgroupplot[probability,title={$\gamma_0=-30$ dB},
  xlabel={Span $T$ (channel uses)},xmin=0,xmax=160,xtick distance=40]
 \plotfastcdf{figures/fast_completion_30dB.csv}{100}{15}{3}{2}{129}{18}{5}{2}
-\nextgroupplot[probability,title={(c) $\gamma_0=-50$ dB},
+\nextgroupplot[probability,title={$\gamma_0=-50$ dB},
  xmin=0,xmax=160,xtick distance=40]
 \plotfastcdf{figures/fast_completion_50dB.csv}{91}{10}{2}{2}{122}{14}{5}{2}
-\nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
- xticklabels={10,20,50,100,200,500,1000},minor xtick={},
- ylabel={Normalized decoding delay\\(channel uses/bit)},ylabel style={align=center},ymin=5.5,ymax=21,ytick={6,9,12,15,18,21}]
+\end{groupplot}
+\fastrowlimits
+\end{tikzpicture}}%
+\par\smallskip
+\subfloat[$99$th percentile of the time to decode all four messages,
+divided by the number $m$ of bits per message.%
+\label{subfig:fast-quantile}]{%
+\begin{tikzpicture}[fast row]
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=21pt},fast axes,delay axes]
+\nextgroupplot[xmode=log,ylabel={Normalized decoding delay\\(channel uses/bit)},
+ ylabel style={align=center},ymin=5.5,ymax=21,ytick={6,9,12,15,18,21}]
 \plotfastdelay{figures/fast_delay_20dB.csv}
-\nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
- xticklabels={10,20,50,100,200,500,1000},minor xtick={},
- ymode=log,ymin=.9,ymax=16,ytick={1,2,4,8,12},yticklabels={1,2,4,8,12},minor ytick={},
- xlabel={Message size $m$ (bits)},
- legend style={at={(.5,-.36)},anchor=north,draw=none,fill=none,
+\nextgroupplot[xmode=log,ymode=log,log delay,xlabel={Message size $m$ (bits)}]
+\plotfastdelay{figures/fast_delay_30dB.csv}
+\nextgroupplot[xmode=log,ymode=log,log delay]
+\plotfastdelay{figures/fast_delay_50dB.csv}
+\end{groupplot}
+\fastrowlimits
+\end{tikzpicture}}%
+\par\smallskip
+% One legend for both subfigures, using the plot styles above.
+\begin{tikzpicture}
+\begin{axis}[hide axis,scale only axis,width=1pt,height=1pt,
+ xmin=0,xmax=1,ymin=0,ymax=1,
+ legend style={at={(.5,.5)},anchor=center,draw=none,fill=none,
    font=\footnotesize,inner sep=0pt,legend columns=4,
    /tikz/every even column/.append style={column sep=8pt}},
  legend image post style={scale=.83,mark indices={2}},legend cell align=left]
-\plotfastdelay{figures/fast_delay_30dB.csv}
-\addlegendentry{SIC simulations}
-\addlegendentry{TIN simulations}
-\addlegendentry{Chernoff bound}
-\addlegendentry{Spatial regulation bound}
-\nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
- xticklabels={10,20,50,100,200,500,1000},minor xtick={},
- ymode=log,ymin=.9,ymax=16,ytick={1,2,4,8,12},yticklabels={1,2,4,8,12},minor ytick={}]
-\plotfastdelay{figures/fast_delay_50dB.csv}
-\end{groupplot}
-\node[anchor=north,font=\footnotesize,inner sep=0pt] at ([yshift=-46pt]group c2r2.south) {%
+\addlegendimage{withsic}\addlegendentry{SIC simulations}
+\addlegendimage{withoutsic}\addlegendentry{TIN simulations}
+\addlegendimage{locations}\addlegendentry{Chernoff bound}
+\addlegendimage{regulated}\addlegendentry{Spatial regulation bound}
+\end{axis}
+\node[anchor=north,font=\footnotesize,inner sep=0pt] at ([yshift=-3pt]current bounding box.south) {%
 \tikz[baseline=-2.3pt]{\draw[semithick] (0,0)--(17pt,0);\fill (8.5pt,0) circle (1.3pt);}
 \ Rayleigh ($\kappa=1$)\qquad
 \tikz[baseline=-2.3pt]{\draw[semithick,densely dashed] (0,0)--(17pt,0);\draw[semithick,fill=white] (8.5pt,0) circle (1.3pt);}

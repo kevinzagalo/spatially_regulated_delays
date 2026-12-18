@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the first passage times, the span curves and the disk example."""
+"""Check SIC and TIN paths, spans, the disk bound and mean service in Fig. 4."""
 import csv
 import math
 from pathlib import Path
@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def replay(raw, times, shape, count=4):
     """Reconstruct complete paths without the simulation's chunked sums."""
     assert (raw['seed'], raw['batch'], raw['chunk']) == (20261218, 100, 512)
+    # The archived no_sic mode is TIN, including signals decoded earlier.
     assert raw['modes'].tolist() == ['sic', 'no_sic']
     rng = np.random.default_rng(20261218 if shape == 1 else [20261218,2,0])
     def draw():
@@ -161,6 +162,38 @@ def check_gamma():
                 print(f'gamma={noise}, k={shape}, gate={gate}, mean service', np.array(means))
 
 
+def check_service_order():
+    """Separate desired-link and interference effects at the limiting SIC step."""
+    from fast_fading_bounds import ETA0, _tails, _laplace, survival
+
+    for db, step in ((20, 3), (30, 3), (50, 1)):
+        c, b = list(_tails(10.**(-db/10)))[step-1]
+        # Integrate the survival of the service in bits. Below log2(1+ETA0)
+        # it is constant, since the decoder credits either zero or at least
+        # log2(1+ETA0) bits per use.
+        y = np.linspace(np.log2(1+ETA0), np.log2(1+ETA0+50/c), 65537)
+        t = np.expm1(y*np.log(2.))
+        # Rayleigh on the desired link alone gives E[exp(-t Z)] with
+        # shape-2 interferers. The argument t/2 removes the factor 2.
+        mixed = _laplace(t/2, c, b, 2)
+        rayleigh = survival(t, c, b, 1)
+        assert np.all(mixed <= rayleigh)
+        tails = np.array([survival(t, c, b, 2), mixed, rayleigh])
+        # Right and left sums bracket the integrals in exact arithmetic.
+        # Both desired-power tails are at most 2 exp(-c t) without interference.
+        remainder = 2*np.exp(-c*t[-1])/(c*(1+t[-1])*np.log(2.))
+        jump = y[0]*tails[:, 0]
+        lower = jump + np.sum(tails[:, 1:]*np.diff(y), axis=1)
+        upper = jump + np.sum(tails[:, :-1]*np.diff(y), axis=1) + remainder
+        assert upper[1] < min(lower[0], lower[2])
+        if db == 50:
+            assert lower[2] > upper[0]
+        else:
+            assert lower[0] > upper[2]
+        print(f'-{db} dB, step {step}, mean bits/use (Nakagami, mixed, Rayleigh)',
+              lower, upper)
+
+
 if __name__ == '__main__':
     from simulate_fast_fading import archive
     for shape,suffix in ((1,''),(2,'_k2')):
@@ -173,3 +206,4 @@ if __name__ == '__main__':
     check_disk()
     check_penalty()
     check_gamma()
+    check_service_order()

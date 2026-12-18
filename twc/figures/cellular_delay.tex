@@ -1,28 +1,54 @@
+\begingroup
+\newcommand{\plotcellulardelay}[2]{%
+  \pgfplotstableread[col sep=comma]{#1}\delaydata
+  \addplot[draw=none,name path=low,forget plot]
+    table[x=r,y=min_delay]{\delaydata};
+  \addplot[draw=none,name path=high,forget plot]
+    table[x=r,y=max_delay]{\delaydata};
+  \addplot[draw=none,fill=blue!22,forget plot] fill between[of=low and high];
+  % The last row is at tau_0, where the two bounds in (19) coincide.
+  \pgfplotstablegetrowsof{\delaydata}
+  \pgfmathtruncatemacro{\lastrow}{\pgfplotsretval-1}
+  \pgfplotstablegetelem{\lastrow}{bound_delay}\of{\delaydata}
+  \edef\uniformdelay{\pgfplotsretval}
+  \addplot[black!85,thick,densely dotted,domain=0:24,samples=2,forget plot] {\uniformdelay};
+  \addplot[blue!85!black,semithick,dashed,mark=*,mark size=1.15pt,mark indices={#2}]
+    table[x=r,y=mean_delay]{\delaydata};
+  \addplot[red!85!black,semithick,mark=triangle*,mark size=1.4pt,mark indices={#2}]
+    table[x=r,y=bound_delay]{\delaydata};
+}
 \begin{tikzpicture}
-\begin{axis}[
-    width=\linewidth,height=5.2cm,
-    xmin=0.5,xmax=24,ymin=60,ymax=110000,ymode=log,
-    xtick={1,5,10,15,20,23.3672025303},
-    xticklabels={$1$,$5$,$10$,$15$,$20$,$\tau_0$},
-    ytick={100,1000,10000,100000},
-    xlabel={Distance $r$ to the receiver (m)},
-    ylabel={SIC delay (channel uses)},
-    label style={font=\footnotesize},tick label style={font=\scriptsize},
-    legend style={at={(.973,.057)},anchor=south east,
-        font=\scriptsize,draw=gray!70,fill=white,inner sep=2pt},
-    legend cell align={left},grid=major,
-    grid style={dashed,gray!35,very thin}
+\begin{groupplot}[
+  group style={group size=3 by 1,horizontal sep=13pt,yticklabels at=edge left},
+  scale only axis,width=.288\linewidth,height=3.55cm,clip mode=individual,
+  ymode=log,yminorticks=false,ymin=60,ymax=112000,
+  ytick={100,1000,10000,100000},
+  grid=major,grid style={dashed,gray!40,very thin},
+  tick label style={font=\scriptsize},tick align=outside,major tick length=2pt,
+  label style={font=\footnotesize},title style={font=\footnotesize,yshift=-1.4mm}
 ]
-\addplot[draw=none,name path=low,forget plot]
-  table[x=r,y=min_delay,col sep=comma]{figures/delay_data.csv};
-\addplot[draw=none,name path=high,forget plot]
-  table[x=r,y=max_delay,col sep=comma]{figures/delay_data.csv};
-\addplot[draw=none,fill=blue!20,forget plot] fill between[of=low and high];
-\addplot[blue!85!black,thick,dashed,mark=*,mark size=1.1pt,mark repeat=2]
-  table[x=r,y=mean_delay,col sep=comma]{figures/delay_data.csv};
-\addlegendentry{Sample mean}
-\addplot[red!85!black,semithick,mark=triangle*,mark size=1.45pt,mark repeat=2]
-  table[x=r,y=bound_delay,col sep=comma]{figures/delay_data.csv};
-\addlegendentry{Upper bound}
-\end{axis}
+\nextgroupplot[title={(a) $\gamma_0=-10$ dB},ylabel={SIC delay (channel uses)},
+  xmin=.8,xmax=5.45485910449,xtick={1,2,3,4,5,5.45485910449},
+  xticklabels={$1$,$2$,$3$,$4$,$5$,$\tau_0$}]
+\plotcellulardelay{figures/delay_data_10dB.csv}{1,2,3,4}
+\nextgroupplot[title={(b) $\gamma_0=-20$ dB},xlabel={Distance $r$ to the receiver (m)},
+  xmin=.65,xmax=9.3310923384,xtick={1,3,5,7,9.3310923384},
+  xticklabels={$1$,$3$,$5$,$7$,$\tau_0$},
+  legend style={at={(.5,-.293)},anchor=north,draw=none,fill=none,
+    font=\footnotesize,legend columns=4,inner sep=0pt,
+    /tikz/every even column/.append style={column sep=10pt}},
+  legend cell align={left}]
+\plotcellulardelay{figures/delay_data_20dB.csv}{1,3,5,7,10}
+\addlegendentry{SIC simulations}
+\addlegendentry{Proposition~\ref{prop:uplinkdelay} bound}
+\addlegendimage{black!85,thick,densely dotted}
+\addlegendentry{$m/\log_2(1+\eta_0)$}
+\addlegendimage{area legend,fill=blue!22,draw=blue!22}
+\addlegendentry{Sample range}
+\nextgroupplot[title={(c) $\gamma_0=-50$ dB},
+  xmin=.05,xmax=23.3672025303,xtick={1,5,10,15,20,23.3672025303},
+  xticklabels={$1$,$5$,$10$,$15$,$20$,$\tau_0$}]
+\plotcellulardelay{figures/delay_data.csv}{1,3,5,7,9,12,15,18,21,24}
+\end{groupplot}
 \end{tikzpicture}
+\endgroup

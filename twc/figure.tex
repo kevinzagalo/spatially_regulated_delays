@@ -5,13 +5,22 @@
 \usepgfplotslibrary{fillbetween,groupplots}
 \usetikzlibrary{arrows.meta,calc,positioning}
 \newcommand{\SINR}{\ensuremath{\mathrm{SrINR}}}
-% Fig. 4 spans both columns. Supply its equation references without main.aux.
+% Figures 3 and 4 span both columns. Supply their references without main.aux.
+\def\CellularDelay{cellular_delay}
 \def\FastDelay{fast_delay}
+\newif\ifWideFigure
+\ifx\FigureFile\CellularDelay
+  \WideFiguretrue
+  \newlabel{prop:uplinkdelay}{{14}{5}}
+\fi
 \ifx\FigureFile\FastDelay
-  \def\FigureWidth{\textwidth}
-  \def\FigureMargin{3bp}
+  \WideFiguretrue
   \newlabel{eq:fast-rayleigh}{{34}{7}}
   \newlabel{eq:fast-log}{{35}{7}}
+\fi
+\ifWideFigure
+  \def\FigureWidth{\textwidth}
+  \def\FigureMargin{3bp}
 \else
   \def\FigureWidth{\columnwidth}
   \def\FigureMargin{5pt}

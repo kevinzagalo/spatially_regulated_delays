@@ -1,6 +1,6 @@
 # Decoding delay with successive interference cancellation
 
-This directory contains the figures for the TWC paper. Figure 4 follows the current revision. The other targets keep their earlier numbering. All paths are relative to `twc/`. The saved CSV tables suffice to build the figures without running the simulations.
+This directory contains the figures for the TWC paper. Figures 1–4 follow the current numbering. Targets 5–8 retain the earlier plots and their original numbering. All paths are relative to `twc/`. The saved CSV tables suffice to build the figures without running the simulations.
 
 ## Build the figures
 
@@ -11,14 +11,15 @@ cd twc
 make
 ```
 
-The single-page PDFs are written to `build/`. To build Figure 4 alone from the saved tables, run `make build/Figure_4.pdf`.
+The single-page PDFs are written to `build/`. To build a single plot from the saved tables, run `make build/Figure_3.pdf` or `make build/Figure_4.pdf`.
 
 | Figure | Quantity or diagram | TikZ source | Data generator |
 |---|---|---|---|
 | 1 | SIC order for three transmissions | [sic_bis.tex](figures/sic_bis.tex) | Drawn directly |
-| 3 | Guaranteed coverage distance with ball and ring regulation | [tau.tex](figures/tau.tex) | [generate_bounds.py](scripts/generate_bounds.py) |
+| 2 | Guaranteed coverage distance with ball and ring regulation | [tau.tex](figures/tau.tex) | [generate_bounds.py](scripts/generate_bounds.py) |
+| 3 | Cellular SIC delay and the two bounds of Proposition 14 | [cellular_delay.tex](figures/cellular_delay.tex) | [simulate_cellular_delay.py](scripts/simulate_cellular_delay.py) |
 | 4 | Delay CDF and span per bit under fast Rayleigh fading | [fast_delay.tex](figures/fast_delay.tex) | [simulate_fast_fading.py](scripts/simulate_fast_fading.py) |
-| 5 | Cellular decoding delay in a Matérn type-II network | [cellular_delay.tex](figures/cellular_delay.tex) | [simulate_cellular_delay.py](scripts/simulate_cellular_delay.py) |
+| 5 | Earlier single-panel cellular delay at −50 dB | [cellular_delay_50dB.tex](figures/cellular_delay_50dB.tex) | [simulate_cellular_delay.py](scripts/simulate_cellular_delay.py) |
 | 6 | Conditional SrINR distribution under Rayleigh fading | [srinr_cdf.tex](figures/srinr_cdf.tex) | [simulate_srinr_cdf.py](scripts/simulate_srinr_cdf.py) |
 | 7 | Network decoding delay with SISO and MRC | [cf_delay.tex](figures/cf_delay.tex) | [simulate_cf_delay.py](scripts/simulate_cf_delay.py) |
 | 8 | Interference common to two receivers | [mrc_bisector.tex](figures/mrc_bisector.tex) | Drawn directly |
@@ -36,6 +37,12 @@ make reproduce
 
 This runs the generators, checks the results and builds the PDFs. The generators overwrite the corresponding tables in `figures/` and save trial data and diagnostics under `simulations/`. Run `make data` to regenerate the data alone and `make check` to repeat the checks afterwards. For Fig. 6 alone, run `python3 scripts/simulate_srinr_cdf.py --tex-plots`. Once the full grid exists, `--manuscript-only` reuses it.
 
+### Figure 3 in the current revision
+
+Run `make reproduce-3` from `twc/` to regenerate all three tables, run [the checks](scripts/check_cellular_delay.py) and build `build/Figure_3.pdf`. Run `make check-3` to repeat the checks after the simulation. The saved tables are `delay_data_10dB.csv`, `delay_data_20dB.csv` and `delay_data.csv` in `figures/`.
+
+The three panels use the same 2,000 Matérn type-II layouts (seed 20261218) at noise ratios of −10, −20 and −50 dB. The blue dashed curves give mean SIC delays and the shaded bands span the sample extremes. The red curves give the distance-dependent bound in (19). The dotted lines show the uniform bound $m/\log_2(1+\eta_0)$, about 69,661 channel uses for 1,000 bits and a threshold of −20 dB. Each red curve meets the dotted line at its own guaranteed distance, approximately 5.45, 9.33 and 23.37 m, respectively.
+
 ### Figure 4 in the current revision
 
 Run `make reproduce-4` from `twc/` to regenerate the six tables, run both checks and build the PDF. This target needs Python with NumPy and the TeX tools above. After the first run, `python3 scripts/simulate_fast_fading.py --plot-only` reuses `simulations/fast_fading/virtual_times.npz`. Run `make check-4` to repeat the checks.
@@ -46,9 +53,9 @@ The top row gives the probability of decoding all four 10-bit messages by the in
 
 [fast_fading_bounds.py](scripts/fast_fading_bounds.py) evaluates both bounds and checks the quadrature. For 1,000 bits, the spatial bound gives 75,020, 8,448 and 7,895 channel uses, respectively. [check_fast_fading.py](scripts/check_fast_fading.py) replays sample paths and checks the empirical percentiles, CDFs and the separate disk example in (40).
 
-## Earlier numerical experiments
+## Other numerical experiments
 
-- **Fig. 3.** The dotted curve uses only the ball count bound. At a noise ratio of −50 dB and a threshold of −20 dB, accounting for the empty inner disk after cancellation increases the guaranteed distance from 19.16 to 23.37 m.
+- **Fig. 2.** The dotted curve uses only the ball count bound. At a noise ratio of −50 dB and a threshold of −20 dB, accounting for the empty inner disk after cancellation increases the guaranteed distance from 19.16 to 23.37 m.
 - **Fig. 5.** The same noise ratio and threshold are used for 2,000 independent layouts at 24 distances (seed 20261218). The delay is the largest observation time through the tagged transmitter. The band spans the sample extremes. The red curve is the analytical upper bound. The simulation also bounds the effect of interference beyond 500 m.
 - **Fig. 6.** Panel (a) uses γ₀ = 0.1 and panel (b) uses γ₀ = 0.001. Both panels use the same 200,000 realizations of the interfering fading powers (seed 20261124). The target fading power is fixed at one. The additive confidence limits are saved without clipping.
 - **Fig. 7.** Each of 20,000 finite networks (seed 20261217) is evaluated with SISO, MRC with random phases and the MRC delay bound for worst phases. Each network has 75 transmitters and 50 receivers. The median completion times are 279, 234 and 244 channel uses, respectively.

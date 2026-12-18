@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Check the first passage times, the span curves and the disk example."""
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def replay(raw, times, count=4):
+    """Reconstruct complete paths without the simulation's chunked sums."""
+    assert (raw['seed'], raw['batch'], raw['chunk']) == (20261218, 100, 512)
+    assert raw['modes'].tolist() == ['sic', 'no_sic']
+    rng = np.random.default_rng(20261218)
+    stop = int(times[:, :, :, :count].max())
+    paths = np.concatenate([
+        rng.exponential(size=(4, 100, 512))[:, :count].copy()
+        for _ in range(math.ceil(stop / 512))
+    ], axis=-1)
+    losses = np.maximum(1., np.linalg.norm(raw['coordinates'], axis=1))**-4
+    power = paths * losses[:, None, None]
+    for k, noise in enumerate(raw['gamma0']):
+        for i in range(4):
+            for mode in (0, 1):
+                others = [j for j in range(4) if j != i and (mode or j > i)]
+                ratio = power[i] / (noise + power[others].sum(axis=0))
+                bits = np.where(ratio >= .01, np.log2(1 + ratio), 0.)
+                service = np.cumsum(bits, axis=-1)
+                hits = [np.searchsorted(s, raw['bits']) + 1 for s in service]
+                np.testing.assert_array_equal(hits, times[k, mode, i, :count])
+    print('Replayed', times[:, :, :, :count].size, 'virtual first passage times.')
+
+
+def check_spans(raw, times):
+    assert times.shape == (3, 2, 4, 10000, 7)
+    assert raw['eta0'] == .01
+    np.testing.assert_array_equal(raw['gamma0'], [.1, .001, .00001])
+    np.testing.assert_array_equal(raw['bits'], [10, 20, 50, 100, 200, 500, 1000])
+    assert np.all(times > 0) and np.all(np.diff(times, axis=-1) >= 0)
+    assert np.all(times[:, 0] <= times[:, 1])
+    np.testing.assert_array_equal(times[:, 0, 0], times[:, 1, 0])
+    assert np.all(np.diff(times, axis=0) <= 0)
+    for k, db in enumerate((10, 30, 50)):
+        delays = times[k].max(axis=1)
+        with (ROOT / 'figures' / f'fast_delay_{db}dB.csv').open() as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == len(raw['bits'])
+        for j, row in enumerate(rows):
+            assert int(row['bits']) == raw['bits'][j]
+            for rank, name in enumerate(('sic', 'no_sic')):
+                t = int(row[name])
+                x = delays[rank, :, j]
+                assert (x < t).sum() < 9900 <= (x <= t).sum()
+        last = times[k, 0, :, :, -1] == delays[0, :, -1]
+        unique = last.sum(axis=0) == 1
+        counts = last[:, unique].sum(axis=1)
+        print(f'-{db} dB, m=1000, unique last step counts {counts}, ties {(~unique).sum()}')
+        if db in (30, 50):
+            assert counts[2 if db == 30 else 0] == 10000
+    print('Verified all 42 empirical 99th percentiles.')
+
+
+def check_cdfs(times):
+    """Check all plotted empirical points by direct counting and invert the CDFs."""
+    for i, db in enumerate((10, 30, 50)):
+        def grid(name):
+            path = ROOT / 'figures' / f'fast_{name}_{db}dB.csv'
+            return np.genfromtxt(path, delimiter=',', names=True)
+        delay, span = grid('completion'), grid('delay')
+        completion = times[i, :, :, :, 0].max(axis=1)
+        for k, key in enumerate(('sic', 'no_sic')):
+            expected = [(completion[k] <= z).mean() for z in delay['x']]
+            np.testing.assert_array_equal(delay[key], expected)
+        for key in ('sic', 'no_sic', 'geometry', 'spatial'):
+            assert np.all(np.diff(delay[key]) >= 0)
+            assert delay['x'][np.searchsorted(delay[key], .99)] == span[key][0]
+    print('All empirical CDFs and 12 crossings at 99% agree with the data.')
+
+
+def check_disk():
+    # For r > 6, the ring branch gives 1/eta(r) = 10^-5 r^4 + (r^2 + 14r)/9.
+    roots = np.roots([1.e-5, 0, 1/9, 14/9, -100])
+    radius, = [z.real for z in roots if z.imag == 0 and z.real > 6]
+    count = math.floor((1 + radius/3)**2)
+    assert round(radius, 2) == 23.37 and count == 77
+    # For r > 6, integral_0^1 u N(r,u) du = 5r/7 + r^2/54.
+    assert 23.367 < radius < 23.368 and 5*23.367/7 + 23.367**2/54 > 26.8
+    a = .01
+    # Gate plus integral in (32), with (1+t)^(-k) >= 1-kt.
+    gate = a*(1-a) + 26.8*a**3*(1-2*a)
+    integral = a*(1-4*a) + 26.8*a**3*(5-48*a)
+    assert math.isclose(gate+integral, .0196474, rel_tol=1.e-14)
+    gain = (gate+integral)/math.e
+    probability = math.exp(math.log(count) + 1000*math.log(2) + 100000*math.log1p(-gain))
+    assert 7.48e-13 < probability < 7.49e-13
+    print(f'Disk radius {radius:.8f} m, count bound {count}, failure bound {probability:.12g}.')
+
+
+def check_penalty():
+    """Independent integration of log(1+t*l(s)/l(r)) against ring counts."""
+    from fast_fading_bounds import log_penalty, RADIUS
+    # t covers the plotted range, including the crossover at 1.
+    t = np.unique(np.r_[0., 1., np.geomspace(.01, 6000., 201)])
+    x, w = np.polynomial.legendre.leggauss(192)
+    x, w = (x+1.)/2, w/2
+    for r in (1., RADIUS, 6., 6.01, 23.36720253026954):
+        rho, nu = 2/3, 1/9
+        boundary = min(rho*r+nu*r*r, 2*rho*r)
+        # Substitute x=r/s in the radial integral over s>=r.
+        density = rho*r/x**2 + 2*nu*r*r/x**3
+        integral = np.log1p(t[:, None]*x**4) @ (w*density)
+        result = log_penalty(t, r)
+        np.testing.assert_allclose(result, boundary*np.log1p(t)+integral,
+                                   rtol=2.e-12, atol=1.e-13)
+        linear = boundary + rho*r/3 + nu*r*r
+        assert np.all(result[1:] < t[1:]*linear)
+        assert np.all(np.diff(result) > 0) and result[0] == 0.
+    print('The logarithmic formula agrees with radial integration on both branches.')
+
+
+if __name__ == '__main__':
+    with np.load(ROOT / 'simulations' / 'fast_fading' / 'virtual_times.npz') as data:
+        samples = data['times']
+        replay(data, samples)
+        check_spans(data, samples)
+        check_cdfs(samples)
+    check_disk()
+    check_penalty()

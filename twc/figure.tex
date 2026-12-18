@@ -2,17 +2,28 @@
 \usepackage{amsmath,amssymb}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-\usepgfplotslibrary{fillbetween}
+\usepgfplotslibrary{fillbetween,groupplots}
 \usetikzlibrary{arrows.meta,calc,positioning}
 \newcommand{\SINR}{\ensuremath{\mathrm{SrINR}}}
+% Fig. 4 spans both columns. Supply its equation references without main.aux.
+\def\FastDelay{fast_delay}
+\ifx\FigureFile\FastDelay
+  \def\FigureWidth{\textwidth}
+  \def\FigureMargin{3bp}
+  \newlabel{eq:fast-rayleigh}{{34}{7}}
+  \newlabel{eq:fast-log}{{35}{7}}
+\else
+  \def\FigureWidth{\columnwidth}
+  \def\FigureMargin{5pt}
+\fi
 \begin{document}
 \pagestyle{empty}
-% Keep the manuscript column width, with a 5 pt margin on each side.
-\setbox0=\hbox{\begin{minipage}{\columnwidth}\centering
+% Keep the manuscript width.
+\setbox0=\hbox{\begin{minipage}{\FigureWidth}\centering
   \input{figures/\FigureFile}%
 \end{minipage}}
-\pdfhorigin=5pt\pdfvorigin=5pt
-\pdfpagewidth=\dimexpr\wd0+10pt\relax
-\pdfpageheight=\dimexpr\ht0+\dp0+10pt\relax
+\pdfhorigin=\FigureMargin\pdfvorigin=\FigureMargin
+\pdfpagewidth=\dimexpr\wd0+\FigureMargin+\FigureMargin\relax
+\pdfpageheight=\dimexpr\ht0+\dp0+\FigureMargin+\FigureMargin\relax
 \shipout\box0
 \end{document}

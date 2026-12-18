@@ -1,0 +1,69 @@
+\begingroup
+\pgfplotsset{
+  withsic/.style={blue!85!black,semithick,dashed,mark=*,mark size=1.15pt},
+  withoutsic/.style={black!65,thick,densely dotted,mark=diamond*,mark size=1.45pt},
+  locations/.style={red!80!black,semithick,mark=triangle*,mark size=1.5pt},
+  regulated/.style={green!45!black,semithick,dashdotted,mark=square*,mark size=1.12pt},
+  probability/.style={/pgfplots/.cd,ymin=-.025,ymax=1.025,ytick={0,.25,.5,.75,1},
+    yticklabels={0,.25,.5,.75,1}},
+}
+\newcommand{\plotfastcdf}[2]{%
+\addplot[withoutsic,const plot,mark repeat=#2] table[x=x,y=no_sic,col sep=comma]{#1};
+\addplot[withsic,const plot,mark repeat=#2,mark phase=3] table[x=x,y=sic,col sep=comma]{#1};
+\addplot[regulated,const plot,restrict y to domain=0:1,mark repeat=#2]
+ table[x=x,y=spatial,col sep=comma]{#1};
+\addplot[locations,const plot,restrict y to domain=0:1,mark repeat=#2,mark phase=6]
+ table[x=x,y=geometry,col sep=comma]{#1};
+}
+\newcommand{\plotfastdelay}[1]{%
+\addplot[withsic,mark indices={1,3,5,7}]
+ table[x=bits,y expr=\thisrow{sic}/\thisrow{bits},col sep=comma]{#1};
+\addplot[withoutsic]
+ table[x=bits,y expr=\thisrow{no_sic}/\thisrow{bits},col sep=comma]{#1};
+\addplot[locations,mark indices={2,4,6}]
+ table[x=bits,y expr=\thisrow{geometry}/\thisrow{bits},col sep=comma]{#1};
+\addplot[regulated]
+ table[x=bits,y expr=\thisrow{spatial}/\thisrow{bits},col sep=comma]{#1};
+}
+\begin{tikzpicture}
+\begin{groupplot}[
+ group style={group size=3 by 2,horizontal sep=21pt,vertical sep=34pt},
+ scale only axis,width=.274\linewidth,height=3.58cm,
+ grid=major,grid style={dashed,gray!40,very thin},
+ tick label style={font=\scriptsize,/pgf/number format/1000 sep={}},tick align=outside,major tick length=2pt,
+ label style={font=\footnotesize},title style={font=\footnotesize,yshift=-1.4mm},
+ filter discard warning=false
+]
+\nextgroupplot[probability,title={(a) $\gamma_0=-10$ dB},
+ ylabel={Delay CDF},xmin=500,xmax=1020,xtick distance=100]
+\plotfastcdf{figures/fast_completion_10dB.csv}{34}
+\nextgroupplot[probability,title={(b) $\gamma_0=-30$ dB},
+ xlabel={Span $T$ (channel uses)},xmin=0,xmax=160,xtick distance=40]
+\plotfastcdf{figures/fast_completion_30dB.csv}{12}
+\nextgroupplot[probability,title={(c) $\gamma_0=-50$ dB},
+ xmin=0,xmax=160,xtick distance=40]
+\plotfastcdf{figures/fast_completion_50dB.csv}{12}
+\nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
+    xticklabels={10,20,50,100,200,500,1000},minor xtick={},
+    ylabel={Span per bit (channel uses/bit)},
+ ymode=normal,ymin=60,ymax=97,ytick={60,70,80,90},yticklabels={60,70,80,90}]
+\plotfastdelay{figures/fast_delay_10dB.csv}
+\nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
+    xticklabels={10,20,50,100,200,500,1000},minor xtick={},
+    ymode=log,ymin=.9,ymax=16,ytick={1,2,4,8,12},yticklabels={1,2,4,8,12},minor ytick={},xlabel={Message size $m$ (bits)},
+ legend style={at={(.5,-.305)},anchor=north,draw=none,fill=none,
+   font=\footnotesize,inner sep=0pt,legend columns=4,
+   /tikz/every even column/.append style={column sep=8pt}},
+ legend image post style={scale=.83},legend cell align=left]
+\plotfastdelay{figures/fast_delay_30dB.csv}
+\addlegendentry{SIC simulations}
+\addlegendentry{Without SIC}
+\addlegendentry{Known geometry \eqref{eq:fast-rayleigh}}
+\addlegendentry{Spatial regulation, logarithmic bound \eqref{eq:fast-log}}
+\nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
+    xticklabels={10,20,50,100,200,500,1000},minor xtick={},
+    ymode=log,ymin=.9,ymax=16,ytick={1,2,4,8,12},yticklabels={1,2,4,8,12},minor ytick={}]
+\plotfastdelay{figures/fast_delay_50dB.csv}
+\end{groupplot}
+\end{tikzpicture}
+\endgroup

@@ -62,6 +62,9 @@ def check_spans(raw, times, suffix):
         counts = last[:, unique].sum(axis=1)
         print(f'-{db} dB, m=1000, unique last step counts {counts}, ties {(~unique).sum()}')
         assert counts[2 if db in (20, 30) else 0] == 10000
+        # TIN completion at 1,000 bits is determined by the far pair.
+        tin = times[k, 1, :, :, -1]
+        assert np.all(tin[2:].max(axis=0) > tin[:2].max(axis=0))
     print('Verified all 42 empirical 99th percentiles.')
 
 
@@ -162,36 +165,58 @@ def check_gamma():
                 print(f'gamma={noise}, k={shape}, gate={gate}, mean service', np.array(means))
 
 
+def service_bounds(c, b):
+    """Mean bits per use for Nakagami, Rayleigh desired only and Rayleigh."""
+    from fast_fading_bounds import ETA0, _laplace, survival
+
+    # Integrate the survival of the service in bits. Below log2(1+ETA0)
+    # it is constant, since the decoder credits either zero or at least
+    # log2(1+ETA0) bits per use.
+    y = np.linspace(np.log2(1+ETA0), np.log2(1+ETA0+50/c), 65537)
+    t = np.expm1(y*np.log(2.))
+    # Rayleigh on the desired link alone gives E[exp(-t Z)] with
+    # shape-2 interferers. The argument t/2 removes the factor 2.
+    mixed = _laplace(t/2, c, b, 2)
+    rayleigh = survival(t, c, b, 1)
+    assert np.all(mixed <= rayleigh)
+    tails = np.array([survival(t, c, b, 2), mixed, rayleigh])
+    # Right and left sums bracket the integrals in exact arithmetic.
+    # Both desired-power tails are at most 2 exp(-c t) without interference.
+    remainder = 2*np.exp(-c*t[-1])/(c*(1+t[-1])*np.log(2.))
+    jump = y[0]*tails[:, 0]
+    lower = jump + np.sum(tails[:, 1:]*np.diff(y), axis=1)
+    upper = jump + np.sum(tails[:, :-1]*np.diff(y), axis=1) + remainder
+    return lower, upper
+
+
 def check_service_order():
-    """Separate desired-link and interference effects at the limiting SIC step."""
-    from fast_fading_bounds import ETA0, _tails, _laplace, survival
+    """Compare desired-link and interference effects under SIC and TIN."""
+    from fast_fading_bounds import LOSSES, _tails
 
     for db, step in ((20, 3), (30, 3), (50, 1)):
-        c, b = list(_tails(10.**(-db/10)))[step-1]
-        # Integrate the survival of the service in bits. Below log2(1+ETA0)
-        # it is constant, since the decoder credits either zero or at least
-        # log2(1+ETA0) bits per use.
-        y = np.linspace(np.log2(1+ETA0), np.log2(1+ETA0+50/c), 65537)
-        t = np.expm1(y*np.log(2.))
-        # Rayleigh on the desired link alone gives E[exp(-t Z)] with
-        # shape-2 interferers. The argument t/2 removes the factor 2.
-        mixed = _laplace(t/2, c, b, 2)
-        rayleigh = survival(t, c, b, 1)
-        assert np.all(mixed <= rayleigh)
-        tails = np.array([survival(t, c, b, 2), mixed, rayleigh])
-        # Right and left sums bracket the integrals in exact arithmetic.
-        # Both desired-power tails are at most 2 exp(-c t) without interference.
-        remainder = 2*np.exp(-c*t[-1])/(c*(1+t[-1])*np.log(2.))
-        jump = y[0]*tails[:, 0]
-        lower = jump + np.sum(tails[:, 1:]*np.diff(y), axis=1)
-        upper = jump + np.sum(tails[:, :-1]*np.diff(y), axis=1) + remainder
-        assert upper[1] < min(lower[0], lower[2])
-        if db == 50:
-            assert lower[2] > upper[0]
-        else:
-            assert lower[0] > upper[2]
-        print(f'-{db} dB, step {step}, mean bits/use (Nakagami, mixed, Rayleigh)',
-              lower, upper)
+        noise = 10.**(-db/10)
+        sic = list(_tails(noise))[step-1]
+        # With TIN both links in a pair have the same service law.
+        # Only the desired signal is excluded from the interference.
+        def tin(i):
+            return noise/LOSSES[i], tuple(x/LOSSES[i] for j, x in enumerate(LOSSES) if j != i)
+
+        np.testing.assert_allclose(tin(2)[1], (9., 9., 1.))
+        assert tin(0) == tin(1) and tin(2) == tin(3)
+        near_lower, _ = service_bounds(*tin(0))
+        for mode, link in (('SIC', sic), ('TIN', tin(2))):
+            lower, upper = service_bounds(*link)
+            if mode == 'TIN':
+                assert np.all(upper < near_lower)
+            # Changing just the desired link reduces its service. Changing
+            # the interferers as well more than compensates in the cases below.
+            assert upper[1] < min(lower[0], lower[2])
+            if mode == 'TIN' or db == 50:
+                assert lower[2] > upper[0]
+            else:
+                assert lower[0] > upper[2]
+            print(f'-{db} dB, {mode}, mean bits/use (Nakagami, mixed, Rayleigh)',
+                  lower, upper)
 
 
 if __name__ == '__main__':

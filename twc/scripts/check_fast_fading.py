@@ -9,14 +9,17 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def replay(raw, times, count=4):
+def replay(raw, times, shape, count=4):
     """Reconstruct complete paths without the simulation's chunked sums."""
     assert (raw['seed'], raw['batch'], raw['chunk']) == (20261218, 100, 512)
     assert raw['modes'].tolist() == ['sic', 'no_sic']
-    rng = np.random.default_rng(20261218)
+    rng = np.random.default_rng(20261218 if shape == 1 else [20261218,2,0])
+    def draw():
+        dims = (4,100,512)
+        return rng.exponential(size=dims) if shape==1 else rng.gamma(2, .5, size=dims)
     stop = int(times[:, :, :, :count].max())
     paths = np.concatenate([
-        rng.exponential(size=(4, 100, 512))[:, :count].copy()
+        draw()[:, :count].copy()
         for _ in range(math.ceil(stop / 512))
     ], axis=-1)
     losses = np.maximum(1., np.linalg.norm(raw['coordinates'], axis=1))**-4
@@ -33,7 +36,7 @@ def replay(raw, times, count=4):
     print('Replayed', times[:, :, :, :count].size, 'virtual first passage times.')
 
 
-def check_spans(raw, times):
+def check_spans(raw, times, suffix):
     assert times.shape == (3, 2, 4, 10000, 7)
     assert raw['eta0'] == .01
     np.testing.assert_array_equal(raw['gamma0'], [.1, .001, .00001])
@@ -50,7 +53,7 @@ def check_spans(raw, times):
         for j, row in enumerate(rows):
             assert int(row['bits']) == raw['bits'][j]
             for rank, name in enumerate(('sic', 'no_sic')):
-                t = int(row[name])
+                t = int(row[name+suffix])
                 x = delays[rank, :, j]
                 assert (x < t).sum() < 9900 <= (x <= t).sum()
         last = times[k, 0, :, :, -1] == delays[0, :, -1]
@@ -62,7 +65,7 @@ def check_spans(raw, times):
     print('Verified all 42 empirical 99th percentiles.')
 
 
-def check_cdfs(times):
+def check_cdfs(times, suffix):
     """Check all plotted empirical points by direct counting and invert the CDFs."""
     for i, db in enumerate((10, 30, 50)):
         def grid(name):
@@ -72,8 +75,9 @@ def check_cdfs(times):
         completion = times[i, :, :, :, 0].max(axis=1)
         for k, key in enumerate(('sic', 'no_sic')):
             expected = [(completion[k] <= z).mean() for z in delay['x']]
-            np.testing.assert_array_equal(delay[key], expected)
+            np.testing.assert_array_equal(delay[key+suffix], expected)
         for key in ('sic', 'no_sic', 'geometry', 'spatial'):
+            key += suffix
             assert np.all(np.diff(delay[key]) >= 0)
             assert delay['x'][np.searchsorted(delay[key], .99)] == span[key][0]
     print('All empirical CDFs and 12 crossings at 99% agree with the data.')
@@ -120,11 +124,45 @@ def check_penalty():
     print('The logarithmic formula agrees with radial integration on both branches.')
 
 
+def check_gamma():
+    """Compare -F' to direct quadrature and the single-interferer law."""
+    from fast_fading_bounds import log_penalty, RADIUS, survival, _tails, _rule
+    x, w = np.polynomial.legendre.leggauss(192)
+    x, w = (x+1.)/2, w/2
+    t = np.r_[0., np.geomspace(.01, 6000., 201)]
+    for r in (1., RADIUS, 6., 23.3672):
+        weighted = w*4*((2*r/3)*x**2+(r*r/9)*x-max(r*r/9-2*r/3,0.)*x**3)
+        expected = (1+t[:,None]*x**4)**-2 @ weighted
+        np.testing.assert_allclose(log_penalty(t,r,derivative=True), expected,
+                                   rtol=2.e-12,atol=1.e-13)
+    # With one interferer and no noise, H_1/(H_1+H_2) is Beta(2,2).
+    np.testing.assert_allclose(survival(t,0.,(1.,),2),(1+3*t)/(1+t)**3,
+                               rtol=1.e-13,atol=0.)
+    # Compare one-use mean service with and without the decoding threshold.
+    for noise in (.1,.001,.00001):
+        for shape in (1,2):
+            for gate in (.01,0.):
+                means = []
+                for c,b in list(_tails(noise))[:-1]:
+                    edges = np.geomspace(.01, .01+50/c, 2049)
+                    if not gate:
+                        edges = np.r_[np.linspace(0., .01, 128,endpoint=False),edges]
+                    z,wgt = _rule(edges,True)
+                    gain = np.log1p(gate)*survival(gate,c,b,shape)
+                    gain += np.sum(wgt*survival(z,c,b,shape)/(1+z))
+                    means.append(float(gain/np.log(2.)))
+                print(f'gamma={noise}, k={shape}, gate={gate}, mean service', np.array(means))
+
+
 if __name__ == '__main__':
-    with np.load(ROOT / 'simulations' / 'fast_fading' / 'virtual_times.npz') as data:
-        samples = data['times']
-        replay(data, samples)
-        check_spans(data, samples)
-        check_cdfs(samples)
+    from simulate_fast_fading import archive
+    for shape,suffix in ((1,''),(2,'_k2')):
+        print('Shape',shape)
+        with np.load(archive(shape)) as data:
+            samples = data['times']
+            replay(data, samples, shape)
+            check_spans(data, samples, suffix)
+            check_cdfs(samples, suffix)
     check_disk()
     check_penalty()
+    check_gamma()

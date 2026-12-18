@@ -6,6 +6,7 @@ data, --plot-only rebuilds the plotted grids from those data. The default
 runs both. All ratios in the computation are linear.
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import csv
 import json
 from pathlib import Path
@@ -43,7 +44,7 @@ def update(ratios, total, times, offset):
     total[:] = last
 
 
-def batch(rng, size):
+def batch(rng, size, shape):
     # Rows are the virtual first-passage times of all four messages.
     # No SIC uses every other stream as interference at every channel use.
     sums = np.zeros((len(NOISE), 2, 4, size))
@@ -51,7 +52,9 @@ def batch(rng, size):
     offset = 0
     active = np.ones((len(NOISE), 2),dtype=bool)
     while active.any():
-        powers = rng.exponential(size=(4, size, CHUNK)) * LOSS[:, None, None]
+        dims = (4, size, CHUNK)
+        h = rng.exponential(size=dims) if shape == 1 else rng.gamma(shape, 1/shape, size=dims)
+        powers = h * LOSS[:, None, None]
         residual = np.empty_like(powers)
         residual[3] = 0
         for j in (2,1,0):
@@ -72,68 +75,98 @@ def batch(rng, size):
     return times
 
 
-def simulate():
+def archive(shape):
+    return OUT / ('virtual_times.npz' if shape == 1 else 'virtual_times_k2.npz')
+
+
+def nakagami_batch(start):
+    # Independent streams reproducible with any number of workers.
+    rng = np.random.default_rng([SEED, 2, start//BATCH])
+    return batch(rng, min(BATCH, TRIALS-start), 2)
+
+
+def simulate(shape, jobs=1):
     OUT.mkdir(exist_ok=True, parents=True)
-    rng = np.random.default_rng(SEED)
-    parts = []
-    for start in range(0, TRIALS, BATCH):
-        n = min(TRIALS-start,BATCH)
-        parts.append(batch(rng, n))
-        if (start+n)%1000 == 0 or start+n==TRIALS:
-            print(f"{start+n} independent fading trajectories",flush=True)
-    data = np.concatenate(parts,axis=3)
-    np.savez_compressed(OUT / 'virtual_times.npz', times=data, gamma0=NOISE, bits=BITS,
+    starts = range(0, TRIALS, BATCH)
+    if shape == 1:
+        # Keep the original Rayleigh stream exactly.
+        rng = np.random.default_rng(SEED)
+        parts = [batch(rng, min(BATCH, TRIALS-start), 1) for start in starts]
+    elif shape == 2:
+        parts = []
+        with ProcessPoolExecutor(max_workers=jobs) as pool:
+            for n, result in enumerate(pool.map(nakagami_batch, starts), 1):
+                parts.append(result)
+                if n % 10 == 0:
+                    print(f'{min(n*BATCH, TRIALS)} Nakagami trajectories', flush=True)
+    else:
+        raise ValueError('Use shape 1 or 2.')
+    data = np.concatenate(parts, axis=3)
+    np.savez_compressed(archive(shape), times=data, gamma0=NOISE, bits=BITS,
                         eta0=GATE, coordinates=XY, losses=LOSS, seed=SEED, trials=TRIALS,
-                        chunk=CHUNK, batch=BATCH, modes=['sic','no_sic'])
+                        chunk=CHUNK, batch=BATCH, modes=['sic','no_sic'], kappa=shape)
     return data
 
 
-def completion_cdf(i, times):
+def load_samples(shape):
+    with np.load(archive(shape)) as raw:
+        assert raw['seed']==SEED and raw['eta0']==GATE and raw['trials']==TRIALS
+        assert int(raw.get('kappa', 1)) == shape
+        assert np.array_equal(raw['bits'],BITS) and np.array_equal(raw['gamma0'],NOISE)
+        return raw['times']
+
+
+def completion_cdf(noise, deadlines, times, shape):
     """CDF of the time to decode all four 10-bit messages."""
     from fast_fading_bounds import cdf_bounds, spans
-    noise = NOISE[i]
-    db = round(-10*np.log10(noise))
-    deadlines = np.arange(500,1021) if i == 0 else np.arange(0,161)
     assert deadlines[0] < times.min() <= times.max() <= deadlines[-1]
-    known, uniform = cdf_bounds(noise, 10, deadlines)
-    alt = cdf_bounds(noise, 10, deadlines, intervals=2048, check=True)
-    for y, high, q in zip((known,uniform), alt, spans(noise,10)):
+    known, uniform = cdf_bounds(noise, 10, deadlines, shape=shape)
+    alt = cdf_bounds(noise, 10, deadlines, intervals=2048, check=True, shape=shape)
+    for y, high, q in zip((known,uniform), alt, spans(noise,10,shape=shape)):
         assert np.all(np.diff(y) >= 0) and np.all(y <= high+1.e-11)
         assert np.max(np.abs(y-high)) < 1.e-7
         assert deadlines[np.searchsorted(y, .99)] == q
     ordered = np.sort(times, axis=1)
     sic, plain = [np.searchsorted(row, deadlines, side="right")/TRIALS for row in ordered]
-    with (ROOT / 'figures'/f'fast_completion_{db}dB.csv').open('w',newline='') as stream:
-        writer = csv.writer(stream)
-        writer.writerow(['x','sic','no_sic','geometry','spatial'])
-        writer.writerows(zip(deadlines, sic, plain, np.round(known,10), np.round(uniform,10)))
-    print(f'-{db} dB, completion medians and 99% spans with/without SIC (m=10):',
-          ordered[:,[TRIALS//2-1,99*TRIALS//100-1]].tolist())
+    return sic, plain, np.round(known,10), np.round(uniform,10)
 
 
-def export(data):
+def export(rayleigh, nakagami):
     from fast_fading_bounds import spans
-    assert data.shape == (3,2,4,TRIALS,len(BITS))
-    per_run = data.max(axis=2)
+    data = {1: rayleigh, 2: nakagami}
+    assert all(x.shape == (3,2,4,TRIALS,len(BITS)) for x in data.values())
+    per_run = {k: x.max(axis=2) for k,x in data.items()}
+    keys = ['sic','no_sic','geometry','spatial']
+    columns = keys + [name+'_k2' for name in keys]
     summary = []
     for i, noise in enumerate(NOISE):
         db = round(-10*np.log10(noise))
-        completion_cdf(i, per_run[i,:,:,0])
+        deadlines = np.arange(500,1051) if i == 0 else np.arange(0,161)
+        cdfs = [deadlines]
+        for k in data:
+            cdfs.extend(completion_cdf(noise, deadlines, per_run[k][i,:,:,0], k))
+        with (ROOT / 'figures'/f'fast_completion_{db}dB.csv').open('w',newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(['x',*columns])
+            writer.writerows(zip(*cdfs))
         with (ROOT / 'figures'/f'fast_delay_{db}dB.csv').open('w',newline='') as stream:
             writer = csv.writer(stream)
-            writer.writerow(['bits','sic','no_sic','geometry','spatial'])
-            for k, bits in enumerate(BITS):
-                # Smallest integer span attained by at least 99% of the trials.
-                sic, plain = np.sort(per_run[i,:,:,k],axis=1)[:,99*TRIALS//100-1]
-                known, spatial = spans(noise,int(bits))
-                writer.writerow([bits,sic,plain,known,spatial])
-                summary.append(dict(gamma0=noise,bits=int(bits),sic=int(sic),no_sic=int(plain),
-                                    geometry=int(known),spatial=int(spatial),
-                                    earlier_stage_controls=int(np.sum(data[i,0,3,:,k]<per_run[i,0,:,k]))))
-    report=dict(trials=TRIALS,seed=SEED,eta0=GATE,losses=LOSS.tolist(),numpy=np.__version__,
+            writer.writerow(['bits',*columns])
+            for j, bits in enumerate(BITS):
+                row = [bits]
+                for k, times in data.items():
+                    # Smallest integer span attained by at least 99% of the trials.
+                    sic, plain = np.sort(per_run[k][i,:,:,j],axis=1)[:,99*TRIALS//100-1]
+                    known, spatial = spans(noise,int(bits),shape=k)
+                    row.extend([sic,plain,known,spatial])
+                    summary.append(dict(kappa=k,gamma0=noise,bits=int(bits),sic=int(sic),no_sic=int(plain),
+                                        geometry=int(known),spatial=int(spatial),
+                                        earlier_stage_controls=int(np.sum(times[i,0,3,:,j]<per_run[k][i,0,:,j]))))
+                writer.writerow(row)
+    report=dict(trials_per_shape=TRIALS,seed=SEED,eta0=GATE,losses=LOSS.tolist(),numpy=np.__version__,
                 quantile=.99,statistics=summary)
-    (OUT/'results.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(*summary,sep='\n')
+    (OUT/'results.json').write_text(json.dumps(report,indent=2)+chr(10))
+    print(*summary,sep=chr(10))
 
 
 if __name__ == '__main__':
@@ -141,13 +174,13 @@ if __name__ == '__main__':
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--samples-only',action='store_true')
     action.add_argument('--plot-only',action='store_true')
+    parser.add_argument('--shape', type=int, choices=(1,2), help='Only regenerate this shape and load the other archive.')
+    parser.add_argument('--jobs', type=int, default=1, help='Parallel jobs for Nakagami sampling.')
     args=parser.parse_args()
-    if args.plot_only:
-        with np.load(OUT/'virtual_times.npz') as raw:
-            assert raw['seed']==SEED and raw['eta0']==GATE and raw['trials']==TRIALS
-            assert np.array_equal(raw['bits'],BITS) and np.array_equal(raw['gamma0'],NOISE)
-            data = raw['times']
-    else:
-        data = simulate()
+    if args.jobs < 1:
+        parser.error('jobs must be positive')
+    if not args.plot_only:
+        for shape in ([args.shape] if args.shape else [1,2]):
+            simulate(shape, args.jobs)
     if not args.samples_only:
-        export(data)
+        export(load_samples(1), load_samples(2))

@@ -5,9 +5,10 @@
 \usepgfplotslibrary{fillbetween,groupplots}
 \usetikzlibrary{arrows.meta,calc,positioning}
 \newcommand{\SINR}{\ensuremath{\mathrm{SrINR}}}
-% Figures 3 and 4 span both columns. Supply their references without main.aux.
+% Figures 3 through 5 span both columns. Supply their references without main.aux.
 \def\CellularDelay{cellular_delay}
 \def\FastDelay{fast_delay}
+\def\CellFreeDelay{cf_delay}
 \newif\ifWideFigure
 \ifx\FigureFile\CellularDelay
   \WideFiguretrue
@@ -15,8 +16,10 @@
 \fi
 \ifx\FigureFile\FastDelay
   \WideFiguretrue
-  \newlabel{eq:fast-rayleigh}{{34}{7}}
-  \newlabel{eq:fast-log}{{35}{7}}
+\fi
+\ifx\FigureFile\CellFreeDelay
+  \WideFiguretrue
+  \newlabel{eq:mrc-overlap}{{45}{9}}
 \fi
 \ifWideFigure
   \def\FigureWidth{\textwidth}
@@ -28,8 +31,8 @@
 \begin{document}
 \pagestyle{empty}
 % Keep the manuscript width.
-\setbox0=\hbox{\begin{minipage}{\FigureWidth}\centering
-  \input{figures/\FigureFile}%
+\setbox0=\hbox{\begin{minipage}{\FigureWidth}
+\centering\input{figures/\FigureFile}
 \end{minipage}}
 \pdfhorigin=\FigureMargin\pdfvorigin=\FigureMargin
 \pdfpagewidth=\dimexpr\wd0+\FigureMargin+\FigureMargin\relax

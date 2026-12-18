@@ -1,0 +1,26 @@
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,height=5.45cm,
+    xmin=211,xmax=305,ymin=0,ymax=1.025,
+    xlabel={Network decoding delay (channel uses)},
+    ylabel={Empirical CDF},
+    xtick={220,240,260,280,300},ytick={0,.2,.4,.6,.8,1},
+    grid=major,grid style={dashed,gray!35,very thin},
+    tick label style={font=\scriptsize},label style={font=\footnotesize},
+    legend style={at={(.5,-.29)},anchor=north,
+      font=\scriptsize,draw=none,inner sep=0pt,
+      /tikz/every even column/.append style={column sep=4pt}},
+    legend cell align=left,legend columns=3,
+    legend image post style={scale=.72}
+]
+\addplot[black!70,thick,densely dashed,const plot,mark=square*,mark size=1pt,mark repeat=8]
+  table[x=T,y=siso,col sep=comma]{figures/cf_delay.csv};
+\addlegendentry{SISO}
+\addplot[blue!85!black,thick,const plot,mark=*,mark size=1pt,mark repeat=7]
+  table[x=T,y=mrc,col sep=comma]{figures/cf_delay.csv};
+\addlegendentry{MRC, random phases}
+\addplot[red!80!black,semithick,dashdotted,const plot,mark=triangle*,mark size=1.35pt,mark repeat=8]
+  table[x=T,y=phase_bound,col sep=comma]{figures/cf_delay.csv};
+\addlegendentry{MRC, worst phases}
+\end{axis}
+\end{tikzpicture}

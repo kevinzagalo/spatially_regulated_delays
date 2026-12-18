@@ -1,26 +1,51 @@
+\begingroup
+\pgfplotsset{
+  siso/.style={black!70,semithick,mark=square*,mark size=1.15pt},
+  mrc/.style={blue!85!black,semithick,mark=*,mark size=1.25pt},
+  lessfading/.style={densely dashed,mark options={solid,fill=white}},
+}
 \begin{tikzpicture}
-\begin{axis}[
-    width=\linewidth,height=5.45cm,
-    xmin=211,xmax=305,ymin=0,ymax=1.025,
-    xlabel={Network decoding delay (channel uses)},
-    ylabel={Empirical CDF},
-    xtick={220,240,260,280,300},ytick={0,.2,.4,.6,.8,1},
-    grid=major,grid style={dashed,gray!35,very thin},
-    tick label style={font=\scriptsize},label style={font=\footnotesize},
-    legend style={at={(.5,-.29)},anchor=north,
-      font=\scriptsize,draw=none,inner sep=0pt,
-      /tikz/every even column/.append style={column sep=4pt}},
-    legend cell align=left,legend columns=3,
-    legend image post style={scale=.72}
+\begin{groupplot}[
+ group style={group size=2 by 1,horizontal sep=26pt},
+ scale only axis,width=.432\linewidth,height=3.12cm,
+ xmin=216,xmax=337,ymin=-.025,ymax=1.025,
+ xtick={220,240,...,320},ytick={0,.25,.5,.75,1},
+ yticklabels={0,.25,.5,.75,1},
+ grid=major,grid style={dashed,gray!40,very thin},
+ tick label style={font=\scriptsize},tick align=outside,major tick length=2pt,
+ label style={font=\footnotesize}, title style={font=\footnotesize,yshift=-3pt},
+ xlabel={Network decoding delay (channel uses)},
+ legend style={at={(.5,-.35)},anchor=north,
+      font=\scriptsize,draw=none,inner sep=0pt,text=black,
+      /tikz/every even column/.append style={column sep=5pt}},
+ legend cell align=left,legend columns=3,
+ legend image post style={scale=.7,mark indices={2}}
 ]
-\addplot[black!70,thick,densely dashed,const plot,mark=square*,mark size=1pt,mark repeat=8]
+\nextgroupplot[title={(a) Without fading},ylabel={Empirical CDF}]
+\addplot[siso,const plot,mark indices={52,63,74}]
   table[x=T,y=siso,col sep=comma]{figures/cf_delay.csv};
-\addlegendentry{SISO}
-\addplot[blue!85!black,thick,const plot,mark=*,mark size=1pt,mark repeat=7]
+\addlegendentry{SISO simulations}
+\addplot[mrc,const plot,mark indices={13,19,25}]
   table[x=T,y=mrc,col sep=comma]{figures/cf_delay.csv};
-\addlegendentry{MRC, random phases}
-\addplot[red!80!black,semithick,dashdotted,const plot,mark=triangle*,mark size=1.35pt,mark repeat=8]
+\addlegendentry{\shortstack{MRC simulations\\(random phases)}}
+\addplot[red!80!black,semithick,dashdotted,const plot,mark=triangle*,mark size=1.55pt,mark indices={24,29,34}]
   table[x=T,y=phase_bound,col sep=comma]{figures/cf_delay.csv};
-\addlegendentry{MRC, worst phases}
-\end{axis}
+\addlegendentry{\shortstack{MRC bound from \eqref{eq:mrc-overlap}\\(worst phases)}}
+\addplot[black!70,semithick,forget plot] coordinates {(302,1) (337,1)};
+\nextgroupplot[title={(b) Fast fading},legend columns=2]
+\addplot[siso,const plot,mark indices={75,84,93}]
+ table[x=T,y=siso_k1,col sep=comma]{figures/cf_fast.csv};
+\addlegendentry{SISO, Rayleigh}
+\addplot[mrc,const plot,mark indices={14,19,24}]
+ table[x=T,y=mrc_k1,col sep=comma]{figures/cf_fast.csv};
+\addlegendentry{MRC, Rayleigh}
+\addplot[siso,lessfading,const plot,mark indices={62,71,80}]
+ table[x=T,y=siso_k2,col sep=comma]{figures/cf_fast.csv};
+\addlegendentry{SISO, Nakagami ($\kappa=2$)}
+\addplot[mrc,lessfading,const plot,mark indices={12,17,22}]
+ table[x=T,y=mrc_k2,col sep=comma]{figures/cf_fast.csv};
+\addlegendentry{MRC, Nakagami ($\kappa=2$)}
+\addplot[black!70,semithick,forget plot] coordinates {(216,0) (220,0)};
+\end{groupplot}
 \end{tikzpicture}
+\endgroup

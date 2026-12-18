@@ -15,7 +15,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "simulations/fast_fading"
 BITS = np.array([10, 20, 50, 100, 200, 500, 1000])
-NOISE = (1.e-2, 1.e-5, 1.e-10)
+NOISE = (1.e-2, 1.e-3, 1.e-5)
 GATE = 0.01
 SEED = 20261218
 TRIALS = 10000

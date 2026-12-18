@@ -14,7 +14,7 @@ from generate_bounds import PARAMETERS, eta, tau, ring_bound
 
 ROOT = Path(__file__).resolve().parents[1]
 P = dict(PARAMETERS, eta0=.01)
-PANELS = {db: dict(P, gamma0=10.**(db/10)) for db in (-20, -50, -100)}
+PANELS = {db: dict(P, gamma0=10.**(db/10)) for db in (-20, -30, -50)}
 SEED, TRIALS = 20261218, 2000
 LAMBDA, D, R = .02, 2*P['H'], 500.
 TAU = {db: tau(p['eta0'], p) for db, p in PANELS.items()}

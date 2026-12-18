@@ -206,7 +206,7 @@ def self_check(shape):
     from generate_bounds import PARAMETERS, eta
     assert COUNT == 7
     drift = bracket = 0.
-    for gamma in (1.e-2, 1.e-5, 1.e-10):
+    for gamma in (1.e-2, 1.e-3, 1.e-5):
         tails = list(_limiting_steps(gamma))
         # Jensen using the first term exp(-shape*t) only.
         linear = 1/eta(RADIUS, dict(PARAMETERS, gamma0=gamma))

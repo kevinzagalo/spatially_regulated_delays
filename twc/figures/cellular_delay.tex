@@ -31,24 +31,24 @@
   xmin=.65,xmax=9.3310923384,xtick={1,3,5,7,9.3310923384},
   xticklabels={$1$,$3$,$5$,$7$,$\tau_0$}]
 \plotcellulardelay{figures/delay_data_20dB.csv}{1,3,5,7,10}
-\nextgroupplot[title={(b) $\gamma_0=-50$ dB},xlabel={Distance $r$ to the receiver (m)},
-  xmin=.05,xmax=23.3672025303,xtick={1,5,10,15,20,23.3672025303},
-  xticklabels={$1$,$5$,$10$,$15$,$20$,$\tau_0$},
+\nextgroupplot[title={(b) $\gamma_0=-30$ dB},xlabel={Distance $r$ to the receiver (m)},
+  xmin=.45,xmax=15.0563932535,xtick={1,4,7,10,13,15.0563932535},
+  xticklabels={$1$,$4$,$7$,$10$,$13$,$\tau_0$},
   legend style={at={(.5,-.293)},anchor=north,draw=none,fill=none,
     font=\footnotesize,legend columns=4,inner sep=0pt,
     /tikz/every even column/.append style={column sep=10pt}},
   legend cell align={left}]
-\plotcellulardelay{figures/delay_data.csv}{1,3,5,7,9,12,15,18,21,24}
+\plotcellulardelay{figures/delay_data_30dB.csv}{1,3,5,7,9,11,13,16}
 \addlegendentry{SIC simulations}
 \addlegendentry{Proposition~\ref{prop:uplinkdelay} bound}
 \addlegendimage{black!85,thick,densely dotted}
 \addlegendentry{$m/\log_2(1+\eta_0)$}
 \addlegendimage{area legend,fill=blue!22,draw=blue!22}
 \addlegendentry{Sample range}
-\nextgroupplot[title={(c) $\gamma_0=-100$ dB},
-  xmin=.05,xmax=23.80583891,xtick={1,5,10,15,20,23.80583891},
+\nextgroupplot[title={(c) $\gamma_0=-50$ dB},
+  xmin=.05,xmax=23.3672025303,xtick={1,5,10,15,20,23.3672025303},
   xticklabels={$1$,$5$,$10$,$15$,$20$,$\tau_0$}]
-\plotcellulardelay{figures/delay_data_100dB.csv}{1,3,5,7,9,12,15,18,21,24}
+\plotcellulardelay{figures/delay_data.csv}{1,3,5,7,9,12,15,18,21,24}
 \end{groupplot}
 \end{tikzpicture}
 \endgroup

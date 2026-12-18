@@ -54,12 +54,12 @@
 \nextgroupplot[probability,title={(a) $\gamma_0=-20$ dB},
  ylabel={Delay CDF},xmin=0,xmax=240,xtick distance=60]
 \plotfastcdf{figures/fast_completion_20dB.csv}{165}{64}{6}{4}{187}{68}{3}{6}
-\nextgroupplot[probability,title={(b) $\gamma_0=-50$ dB},
+\nextgroupplot[probability,title={(b) $\gamma_0=-30$ dB},
  xlabel={Span $T$ (channel uses)},xmin=0,xmax=160,xtick distance=40]
-\plotfastcdf{figures/fast_completion_50dB.csv}{91}{10}{2}{2}{122}{14}{5}{2}
-\nextgroupplot[probability,title={(c) $\gamma_0=-100$ dB},
+\plotfastcdf{figures/fast_completion_30dB.csv}{100}{15}{3}{2}{129}{18}{5}{2}
+\nextgroupplot[probability,title={(c) $\gamma_0=-50$ dB},
  xmin=0,xmax=160,xtick distance=40]
-\plotfastcdf{figures/fast_completion_100dB.csv}{91}{10}{2}{2}{122}{14}{5}{2}
+\plotfastcdf{figures/fast_completion_50dB.csv}{91}{10}{2}{2}{122}{14}{5}{2}
 \nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
  xticklabels={10,20,50,100,200,500,1000},minor xtick={},
  ylabel={Span per bit (uses/bit)},ymin=5.5,ymax=21,ytick={6,9,12,15,18,21}]
@@ -72,7 +72,7 @@
    font=\footnotesize,inner sep=0pt,legend columns=4,
    /tikz/every even column/.append style={column sep=8pt}},
  legend image post style={scale=.83,mark indices={2}},legend cell align=left]
-\plotfastdelay{figures/fast_delay_50dB.csv}
+\plotfastdelay{figures/fast_delay_30dB.csv}
 \addlegendentry{SIC simulations}
 \addlegendentry{Without SIC}
 \addlegendentry{Chernoff bound}
@@ -80,7 +80,7 @@
 \nextgroupplot[xmode=log,xmin=8.5,xmax=1200,xtick={10,20,50,100,200,500,1000},
  xticklabels={10,20,50,100,200,500,1000},minor xtick={},
  ymode=log,ymin=.9,ymax=16,ytick={1,2,4,8,12},yticklabels={1,2,4,8,12},minor ytick={}]
-\plotfastdelay{figures/fast_delay_100dB.csv}
+\plotfastdelay{figures/fast_delay_50dB.csv}
 \end{groupplot}
 \node[anchor=north,font=\footnotesize,inner sep=0pt] at ([yshift=-46pt]group c2r2.south) {%
 \tikz[baseline=-2.3pt]{\draw[semithick] (0,0)--(17pt,0);\fill (8.5pt,0) circle (1.3pt);}

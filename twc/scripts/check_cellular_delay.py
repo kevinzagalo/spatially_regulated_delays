@@ -106,7 +106,7 @@ def check_panel(db, count):
 def main():
     check_thinning()
     previous = None
-    for db, count in [(-20, 10), (-50, 24), (-100, 24)]:
+    for db, count in [(-20, 10), (-30, 16), (-50, 24)]:
         ranks, delays, interference = check_panel(db, count)
         if previous is not None:
             old_ranks, old_delays, old_interference = previous

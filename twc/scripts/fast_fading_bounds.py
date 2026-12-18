@@ -71,7 +71,7 @@ def _laplace(t, c, b, shape, derivative=False):
     """F(t)=E[exp(-shape*t*Z)] or -F'(t) for a normalized denominator Z.
 
     b contains residual relative path losses. With b=None use the
-    dominating denominator in (40). Here r<2H and N(r,u)>=N(0,u).
+    dominating denominator in (39). Here r<2H and N(r,u)>=N(0,u).
     """
     if b is None:
         f = np.exp(-shape*(c*t+log_penalty(t)))

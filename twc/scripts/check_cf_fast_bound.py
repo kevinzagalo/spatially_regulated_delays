@@ -1,4 +1,4 @@
-"""Numerical checks of (56) and (58) with unequal gains and shared interferers.
+"""Numerical checks of (55) and (57) with unequal gains and shared interferers.
 
 Run with NumPy. These Monte Carlo tests are diagnostics for the proof, not
 confidence guarantees. Geometry is held fixed and the largest mean residual
